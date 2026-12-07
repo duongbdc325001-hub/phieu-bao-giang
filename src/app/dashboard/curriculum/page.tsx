@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useSchoolYear } from '@/components/school-year'
 import { PageHeader, BTN_PRIMARY, BTN_ICON } from '@/components/ui/page'
 import * as XLSX from 'xlsx'
-import { BookOpen, RefreshCw, Upload, Trash2, Layers, Save, Eye, X, FilePlus, Download } from 'lucide-react'
+import { BookOpen, RefreshCw, Upload, Trash2, Save, Eye, X, FilePlus, Download } from 'lucide-react'
 
 interface CurriculumTemplate {
   id: string
@@ -661,7 +661,7 @@ export default function CurriculumPage() {
           </div>
 
           {/* HIỂN THỊ CHIA THEO TỪNG KHỐI CÓ TRONG DỮ LIỆU */}
-          <div className="space-y-4 max-h-[500px] overflow-y-auto pr-1">
+          <div className="space-y-3">
             {classes.length === 0 ? (
               <div className="p-10 text-center text-slate-400 text-xs">
                 Chưa có lớp nào. Vui lòng xếp lịch TKB trước.
@@ -672,19 +672,15 @@ export default function CurriculumPage() {
                 if (classesInGrade.length === 0) return null
 
                 return (
-                  <div key={gradeLevel} className="space-y-2">
+                  <div key={gradeLevel} className="space-y-1.5">
                     {/* TIÊU ĐỀ KHỐI ĐƯỢC TÔ MÀU NỔI BẬT */}
-                    <div className="sticky top-0 z-10 bg-white/95 backdrop-blur px-1 py-1.5 text-xs font-semibold text-slate-500 border-b border-slate-100">
+                    <div className="px-0.5 pb-1 text-xs font-semibold text-slate-500 border-b border-slate-100">
                       Khối {gradeLevel} · {classesInGrade.length} lớp
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-1.5">
                       {classesInGrade.map((cls) => {
                         const isSelectedCheckbox = selectedClassIds.includes(cls.id)
-
-                        const isAssignedToActiveTpl = classMappings.some(
-                          (m) => m.class_id === cls.id && m.template_id === selectedTemplateId
-                        )
 
                         const assignedTemplatesForClass = classMappings
                           .filter((m) => m.class_id === cls.id)
@@ -695,48 +691,50 @@ export default function CurriculumPage() {
                           <div
                             key={cls.id}
                             onClick={() => handleToggleClassSelection(cls.id)}
-                            className={`p-3 rounded-lg border transition cursor-pointer flex flex-col justify-between gap-1.5 ${
+                            title={
+                              `Lớp ${cls.code} · Môn ${cls.subject}` +
+                              (assignedTemplatesForClass.length
+                                ? `\nĐang gán: ${assignedTemplatesForClass.map((t) => t.title).join(', ')}`
+                                : '\nChưa gán khung nào')
+                            }
+                            className={`px-2.5 py-1.5 rounded-lg border transition cursor-pointer min-w-0 ${
                               isSelectedCheckbox
                                 ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500'
                                 : 'bg-white border-slate-200 hover:bg-slate-50'
                             }`}
                           >
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <span className="text-sm block font-bold text-slate-900">{cls.code}</span>
-                                <span className="text-[11px] text-slate-500">Môn {cls.subject}{isAssignedToActiveTpl ? ' · đang dùng khung này' : ''}</span>
-                              </div>
-
-                              <div className="flex items-center gap-1">
-                                <input
-                                  type="checkbox"
-                                  checked={isSelectedCheckbox}
-                                  onChange={() => {}}
-                                  aria-label={`Chọn lớp ${cls.code}`}
-                                  className="w-4 h-4 accent-emerald-700 cursor-pointer"
-                                />
-                              </div>
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-sm font-bold text-slate-900 truncate">{cls.code}</span>
+                              <input
+                                type="checkbox"
+                                checked={isSelectedCheckbox}
+                                onChange={() => {}}
+                                aria-label={`Chọn lớp ${cls.code}`}
+                                className="w-3.5 h-3.5 shrink-0 accent-emerald-700 cursor-pointer"
+                              />
                             </div>
-
-                            {assignedTemplatesForClass.length > 0 && (
-                              <div className="flex flex-wrap gap-1 pt-1 border-t border-slate-200/60">
-                                <span className="text-[10px] font-semibold text-slate-400 flex items-center gap-0.5 mr-1">
-                                  <Layers className="w-3 h-3" /> Đang gán:
-                                </span>
-                                {assignedTemplatesForClass.map((tpl) => (
+                            <div className="flex items-center gap-1 mt-0.5 min-w-0 text-[11px] leading-4">
+                              <span className="shrink-0 text-slate-500">{cls.subject}</span>
+                              {assignedTemplatesForClass.length > 0 ? (
+                                <>
+                                  <span className="shrink-0 text-slate-300">·</span>
                                   <span
-                                    key={tpl.id}
-                                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-                                      tpl.id === selectedTemplateId
-                                        ? 'bg-emerald-100 text-emerald-800'
-                                        : 'bg-slate-100 text-slate-600'
+                                    className={`truncate font-semibold ${
+                                      assignedTemplatesForClass.some((t) => t.id === selectedTemplateId)
+                                        ? 'text-emerald-700'
+                                        : 'text-slate-600'
                                     }`}
                                   >
-                                    {tpl.title}
+                                    {assignedTemplatesForClass.map((t) => t.title).join(', ')}
                                   </span>
-                                ))}
-                              </div>
-                            )}
+                                </>
+                              ) : (
+                                <>
+                                  <span className="shrink-0 text-slate-300">·</span>
+                                  <span className="truncate text-slate-400 italic">chưa gán</span>
+                                </>
+                              )}
+                            </div>
                           </div>
                         )
                       })}
