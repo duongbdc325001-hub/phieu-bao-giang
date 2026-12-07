@@ -483,6 +483,21 @@ export default function CurriculumPage() {
     }
   }
 
+  // Đổi khối của khung PPCT (sửa khung bị đoán sai khối khi tải lên)
+  const handleChangeGrade = async (tpl: CurriculumTemplate, grade: number) => {
+    if (!grade || grade === Number(tpl.grade)) return
+    setLoading(true)
+    try {
+      const { error } = await supabase.from('curriculum_templates').update({ grade }).eq('id', tpl.id)
+      if (error) throw error
+      await loadData()
+    } catch (err: any) {
+      alert('Lỗi đổi khối: ' + err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleDeleteTemplate = async (templateId: string, title: string, e: React.MouseEvent) => {
     e.stopPropagation()
     if (!confirm(`Bạn có chắc chắn muốn xóa khung PPCT "${title}" không?`)) return
@@ -616,7 +631,23 @@ export default function CurriculumPage() {
                     </div>
 
                     <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-slate-500">
-                      <span>Khối {tpl.grade} · {tpl.subject}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <span>Khối</span>
+                        <select
+                          value={tpl.grade}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => handleChangeGrade(tpl, Number(e.target.value))}
+                          disabled={loading}
+                          title="Đổi khối của khung PPCT này"
+                          aria-label={`Khối của khung ${tpl.title}`}
+                          className="h-5 rounded border border-slate-200 bg-white px-0.5 text-xs text-slate-700 cursor-pointer hover:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        >
+                          {Array.from(new Set([...[6, 7, 8, 9, 10, 11, 12], Number(tpl.grade)])).sort((a, b) => a - b).map((g) => (
+                            <option key={g} value={g}>{g}</option>
+                          ))}
+                        </select>
+                        <span>· {tpl.subject}</span>
+                      </span>
                       <span className={assignedCount ? 'font-semibold text-emerald-700' : 'text-slate-400'}>{assignedCount ? `${assignedCount} lớp đang dùng` : 'Chưa gán lớp nào'}</span>
                     </div>
 
