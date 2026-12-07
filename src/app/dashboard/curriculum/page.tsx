@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useSchoolYear } from '@/components/school-year'
 import { PageHeader, BTN_PRIMARY, BTN_SECONDARY, BTN_ICON } from '@/components/ui/page'
 import * as XLSX from 'xlsx'
-import { BookOpen, RefreshCw, Upload, Trash2, Layers, Save, Eye, X } from 'lucide-react'
+import { BookOpen, RefreshCw, Upload, Trash2, Layers, Save, Eye, X, FilePlus } from 'lucide-react'
 
 interface CurriculumTemplate {
   id: string
@@ -76,6 +76,70 @@ const parseLessonRange = (raw: string): number[] => {
     for (let n = a; n <= b; n++) out.add(n)
   }
   return [...out].sort((x, y) => x - y)
+}
+
+// Đọc 1 file Excel PPCT -> danh sách tiết.
+// startOrder: dòng không ghi số tiết sẽ được đánh số tiếp sau startOrder (dùng khi bổ sung vào khung đã có).
+const parseCurriculumFile = async (file: File, startOrder = 0) => {
+  const data = await file.arrayBuffer()
+  const workbook = XLSX.read(data, { type: 'array' })
+  const worksheet = workbook.Sheets[workbook.SheetNames[0]]
+  const jsonData = XLSX.utils.sheet_to_json<any>(worksheet, { header: 1 })
+
+  const title = file.name.replace(/\.[^/.]+$/, '')
+  const itemsMap = new Map<number, string>()
+  let maxLessonOrder = 0
+  let autoOrder = startOrder
+
+  for (let r = 0; r < jsonData.length; r++) {
+    const row = jsonData[r]
+    if (!row || row.length === 0) continue
+
+    let rangeRaw = ''
+    let lessonName = ''
+
+    // Quét từng cột để tìm dải tiết và tên bài học
+    for (let c = 0; c < row.length; c++) {
+      const cellVal = row[c] !== undefined && row[c] !== null ? String(row[c]).trim() : ''
+      if (!cellVal) continue
+
+      if (/^[\d,\-\s–]+$/.test(cellVal)) {
+        // Chỉ nhận là "dải tiết" nếu đọc ra được số tiết hợp lý (loại số năm "2026", ô trống...)
+        if (parseLessonRange(cellVal).length > 0) rangeRaw = cellVal
+      } else {
+        const upper = cellVal.toUpperCase()
+        if (
+          !upper.includes('TIẾT THEO') &&
+          !upper.includes('TÊN BÀI') &&
+          !upper.includes('NỘI DUNG') &&
+          !upper.includes('LĨNH VỰC') &&
+          !upper.includes('---') &&
+          cellVal.length > 2
+        ) {
+          if (!lessonName) lessonName = cellVal
+        }
+      }
+    }
+
+    if (!lessonName) continue
+
+    if (!rangeRaw) {
+      autoOrder = Math.max(autoOrder, maxLessonOrder) + 1
+      if (autoOrder > maxLessonOrder) maxLessonOrder = autoOrder
+      itemsMap.set(autoOrder, lessonName)
+      continue
+    }
+
+    for (const pNum of parseLessonRange(rangeRaw)) {
+      if (pNum > maxLessonOrder) maxLessonOrder = pNum
+      itemsMap.set(pNum, lessonName)
+    }
+  }
+
+  const finalItems: { lesson_order: number; lesson_name: string }[] = []
+  itemsMap.forEach((name, order) => finalItems.push({ lesson_order: order, lesson_name: name }))
+  finalItems.sort((a, b) => a.lesson_order - b.lesson_order)
+  return { title, finalItems, maxLessonOrder }
 }
 
 export default function CurriculumPage() {
@@ -192,71 +256,10 @@ export default function CurriculumPage() {
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i]
-        const data = await file.arrayBuffer()
-        const workbook = XLSX.read(data, { type: 'array' })
-        const sheetName = workbook.SheetNames[0]
-        const worksheet = workbook.Sheets[sheetName]
-        const jsonData = XLSX.utils.sheet_to_json<any>(worksheet, { header: 1 })
-
-        const title = file.name.replace(/\.[^/.]+$/, '')
-        const itemsMap = new Map<number, string>()
-        let maxLessonOrder = 0
-
-        for (let r = 0; r < jsonData.length; r++) {
-          const row = jsonData[r]
-          if (!row || row.length === 0) continue
-
-          let rangeRaw = ''
-          let lessonName = ''
-
-          // Quét từng cột để tìm dải tiết và tên bài học chuẩn xác
-          for (let c = 0; c < row.length; c++) {
-            const cellVal = row[c] !== undefined && row[c] !== null ? String(row[c]).trim() : ''
-            if (!cellVal) continue
-
-            if (/^[\d,\-\s–]+$/.test(cellVal)) {
-              // Chỉ nhận là "dải tiết" nếu đọc ra được số tiết hợp lý (loại số năm "2026", ô trống...)
-              if (parseLessonRange(cellVal).length > 0) rangeRaw = cellVal
-            } else {
-              const upper = cellVal.toUpperCase()
-              if (
-                !upper.includes('TIẾT THEO') &&
-                !upper.includes('TÊN BÀI') &&
-                !upper.includes('NỘI DUNG') &&
-                !upper.includes('LĨNH VỰC') &&
-                !upper.includes('---') &&
-                cellVal.length > 2
-              ) {
-                if (!lessonName) lessonName = cellVal
-              }
-            }
-          }
-
-          if (!lessonName) continue
-
-          if (!rangeRaw) {
-            maxLessonOrder++
-            itemsMap.set(maxLessonOrder, lessonName)
-            continue
-          }
-
-          for (const pNum of parseLessonRange(rangeRaw)) {
-            if (pNum > maxLessonOrder) maxLessonOrder = pNum
-            itemsMap.set(pNum, lessonName)
-          }
-        }
-
-        const finalItems: any[] = []
-        itemsMap.forEach((name, order) => {
-          finalItems.push({
-            lesson_order: order,
-            lesson_name: name,
-          })
-        })
+        const { title, finalItems, maxLessonOrder } = await parseCurriculumFile(file)
 
         if (finalItems.length === 0) continue
 
-        finalItems.sort((a, b) => a.lesson_order - b.lesson_order)
         const totalLessons = maxLessonOrder > 0 ? maxLessonOrder : finalItems.length
 
         const { subject, grade } = parseMetadataFromTitle(title, knownSubjects)
@@ -341,6 +344,92 @@ export default function CurriculumPage() {
     }
   }
 
+  // BỔ SUNG PPCT vào khung đã có (VD: mỗi tháng tải thêm file của tháng đó).
+  // Chỉ ghi thêm / ghi đè các tiết có trong file, KHÔNG xóa tiết cũ, giữ nguyên các lớp đang gán.
+  const [appendTarget, setAppendTarget] = useState<CurriculumTemplate | null>(null)
+
+  const handleClickAppend = (tpl: CurriculumTemplate, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setAppendTarget(tpl)
+    const input = document.getElementById('ppct-append') as HTMLInputElement | null
+    input?.click()
+  }
+
+  const handleAppendExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const tpl = appendTarget
+    const files = e.target.files
+    if (!tpl || !files || files.length === 0) return
+
+    setLoading(true)
+    try {
+      // Các tiết đang có trong khung
+      const { data: existing, error: exErr } = await supabase
+        .from('curriculum_items')
+        .select('lesson_order, lesson_name')
+        .eq('template_id', tpl.id)
+      if (exErr) throw exErr
+      const existingByOrder = new Map<number, string>()
+      ;(existing || []).forEach((i: any) => existingByOrder.set(Number(i.lesson_order), String(i.lesson_name || '')))
+      let currentMax = Math.max(0, ...existingByOrder.keys())
+
+      // Gộp tất cả file chọn (có thể chọn nhiều tháng một lúc, theo thứ tự tên file)
+      const sorted = Array.from(files).sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true }))
+      const merged = new Map<number, string>()
+      for (const file of sorted) {
+        const { finalItems } = await parseCurriculumFile(file, currentMax)
+        finalItems.forEach((it) => {
+          merged.set(it.lesson_order, it.lesson_name)
+          if (it.lesson_order > currentMax) currentMax = it.lesson_order
+        })
+      }
+
+      if (merged.size === 0) {
+        alert('Không đọc được tiết nào trong file. Kiểm tra lại cột "Tiết theo PPCT" và "Tên bài".')
+        return
+      }
+
+      const orders = [...merged.keys()].sort((a, b) => a - b)
+      const added = orders.filter((o) => !existingByOrder.has(o))
+      const changed = orders.filter((o) => existingByOrder.has(o) && existingByOrder.get(o) !== merged.get(o))
+
+      let ask =
+        `Bổ sung vào khung "${tpl.title}":\n` +
+        `• Tiết ${orders[0]} → ${orders[orders.length - 1]} (${orders.length} tiết trong file)\n` +
+        `• Thêm mới: ${added.length} tiết`
+      if (changed.length > 0) {
+        const preview = changed.slice(0, 5).join(', ') + (changed.length > 5 ? ', ...' : '')
+        ask += `\n• Ghi đè tên bài: ${changed.length} tiết đã có (tiết ${preview})`
+      }
+      ask += `\n\nCác tiết cũ khác và các lớp đang gán được giữ nguyên. Tiếp tục?`
+      if (!confirm(ask)) return
+
+      const rows = orders.map((o) => ({ template_id: tpl.id, lesson_order: o, lesson_name: merged.get(o)! }))
+      const { error: upErr } = await supabase
+        .from('curriculum_items')
+        .upsert(rows, { onConflict: 'template_id, lesson_order' })
+      if (upErr) throw upErr
+
+      const newTotal = Math.max(Number(tpl.total_lessons) || 0, currentMax)
+      if (newTotal !== tpl.total_lessons) {
+        const { error: tErr } = await supabase
+          .from('curriculum_templates')
+          .update({ total_lessons: newTotal })
+          .eq('id', tpl.id)
+        if (tErr) throw tErr
+      }
+
+      alert(`Đã bổ sung ${added.length} tiết mới${changed.length ? `, cập nhật ${changed.length} tiết` : ''}. Khung hiện có ${newTotal} tiết.`)
+      loadData()
+    } catch (err: any) {
+      alert('Lỗi bổ sung PPCT: ' + err.message)
+    } finally {
+      setLoading(false)
+      setAppendTarget(null)
+      const input = document.getElementById('ppct-append') as HTMLInputElement | null
+      if (input) input.value = ''
+    }
+  }
+
   const handleDeleteTemplate = async (templateId: string, title: string, e: React.MouseEvent) => {
     e.stopPropagation()
     if (!confirm(`Bạn có chắc chắn muốn xóa khung PPCT "${title}" không?`)) return
@@ -412,7 +501,7 @@ export default function CurriculumPage() {
     <div className="max-w-7xl mx-auto space-y-4 pb-8">
       <PageHeader
         title="Phân phối chương trình"
-        subtitle={`Tải khung PPCT từ Excel (dùng chung cho mọi năm), rồi gán khung cho từng lớp của năm học ${yearId}.`}
+        subtitle={`Tải khung PPCT từ Excel (dùng chung cho mọi năm), rồi gán khung cho từng lớp của năm học ${yearId}. PPCT theo tháng: bấm "Bổ sung" trên khung để ghép thêm tiết, không cần xóa.`}
         actions={
           <>
             <label className={BTN_PRIMARY}>
@@ -420,6 +509,7 @@ export default function CurriculumPage() {
               <span>Tải PPCT (Excel)</span>
               <input id="ppct-upload" type="file" accept=".xlsx, .xls" multiple onChange={handleUploadCurriculumExcel} className="hidden" />
             </label>
+            <input id="ppct-append" type="file" accept=".xlsx, .xls" multiple onChange={handleAppendExcel} className="hidden" />
             <button onClick={loadData} disabled={loading} title="Tải lại" className={BTN_ICON}>
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -464,6 +554,16 @@ export default function CurriculumPage() {
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Xem</span>
+                        </button>
+
+                        <button
+                          onClick={(e) => handleClickAppend(tpl, e)}
+                          disabled={loading}
+                          title="Bổ sung tiết từ file Excel (VD: PPCT tháng mới) — không xóa tiết cũ"
+                          className={`${BTN_SECONDARY} h-7 px-2`}
+                        >
+                          <FilePlus className="w-3.5 h-3.5" />
+                          <span>Bổ sung</span>
                         </button>
 
                         <button
