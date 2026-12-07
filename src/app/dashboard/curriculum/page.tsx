@@ -595,19 +595,13 @@ export default function CurriculumPage() {
             {templates.length === 0 ? (
               <div className="p-6 text-center text-slate-400 text-xs">Chưa có khung PPCT nào.</div>
             ) : (
-              templates.map((tpl, idx) => {
+              templates.map((tpl) => {
                 const isSelected = tpl.id === selectedTemplateId
-                const newGrade = idx === 0 || templates[idx - 1].grade !== tpl.grade
                 const tplClasses = classesOfTemplate(tpl.id)
                 const assignedCount = tplClasses.length
 
                 return (
-                  <div key={tpl.id} className="space-y-2">
-                  {newGrade && (
-                    <div className={`px-0.5 pb-1 text-xs font-semibold text-slate-500 border-b border-slate-100 ${idx > 0 ? 'pt-2' : ''}`}>
-                      Khối {tpl.grade} · {templates.filter((t) => t.grade === tpl.grade).length} khung
-                    </div>
-                  )}
+                  <div key={tpl.id}>
                   <div
                     onClick={() => setSelectedTemplateId(tpl.id)}
                     className={`p-3 rounded-lg border transition cursor-pointer relative group ${
@@ -615,7 +609,7 @@ export default function CurriculumPage() {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-bold text-slate-900 text-sm leading-snug break-words min-w-0">{tpl.title}</span>
+                      <span className="font-bold text-slate-900 text-sm leading-snug break-words min-w-0">{tpl.grade}-{tpl.title}</span>
                       <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                         {tpl.total_lessons} tiết
                       </span>
@@ -690,7 +684,7 @@ export default function CurriculumPage() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-100 pb-3">
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                Gán khung {activeTemplate?.title || '(chọn một khung bên trái)'}
+                Gán khung {activeTemplate ? `${activeTemplate.grade}-${activeTemplate.title}` : '(chọn một khung bên trái)'}
               </h2>
               {selectedTemplateId && (
                 <p className="text-xs mt-0.5">
