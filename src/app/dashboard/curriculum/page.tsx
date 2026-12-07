@@ -543,6 +543,20 @@ export default function CurriculumPage() {
   // Các khối thực sự có trong dữ liệu (không còn cố định 10, 11, 12)
   const gradeLevels = Array.from(new Set(classes.map((c) => c.grade))).sort((a, b) => a - b)
 
+  // Tên hiển thị của lớp: nếu trùng mã lớp (VD 2 lớp 12SỬ khác môn) thì kèm môn cho dễ phân biệt
+  const codeCount = new Map<string, number>()
+  classes.forEach((c) => codeCount.set(c.code, (codeCount.get(c.code) || 0) + 1))
+  const classLabel = (c: ClassItem) => ((codeCount.get(c.code) || 0) > 1 ? `${c.code} (${c.subject})` : c.code)
+
+  // Các lớp đang áp dụng một khung (theo dữ liệu ĐÃ LƯU của năm học đang chọn)
+  const classesOfTemplate = (tplId: string) =>
+    classMappings
+      .filter((m) => m.template_id === tplId)
+      .map((m) => classes.find((c) => c.id === m.class_id))
+      .filter(Boolean)
+      .sort((a, b) => a!.code.localeCompare(b!.code, 'vi', { numeric: true })) as ClassItem[]
+  const activeClasses = selectedTemplateId ? classesOfTemplate(selectedTemplateId) : []
+
   return (
     <div className="max-w-7xl mx-auto space-y-4 pb-8">
       <PageHeader
@@ -576,7 +590,8 @@ export default function CurriculumPage() {
             ) : (
               templates.map((tpl) => {
                 const isSelected = tpl.id === selectedTemplateId
-                const assignedCount = classMappings.filter((m) => m.template_id === tpl.id).length
+                const tplClasses = classesOfTemplate(tpl.id)
+                const assignedCount = tplClasses.length
 
                 return (
                   <div
@@ -597,6 +612,22 @@ export default function CurriculumPage() {
                       <span>Khối {tpl.grade} · {tpl.subject}</span>
                       <span className={assignedCount ? 'font-semibold text-emerald-700' : 'text-slate-400'}>{assignedCount ? `${assignedCount} lớp đang dùng` : 'Chưa gán lớp nào'}</span>
                     </div>
+
+                    {tplClasses.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {tplClasses.map((c) => (
+                          <span
+                            key={c.id}
+                            title={`Lớp ${c.code} · Môn ${c.subject}`}
+                            className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded ${
+                              isSelected ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
+                            }`}
+                          >
+                            {classLabel(c)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-0.5 mt-2.5 pt-2.5 border-t border-slate-200/70">
                       <button
@@ -647,7 +678,19 @@ export default function CurriculumPage() {
               <h2 className="text-sm font-bold text-slate-900">
                 Gán khung {activeTemplate?.title || '(chọn một khung bên trái)'}
               </h2>
-              <p className="text-xs text-slate-500">Chọn các lớp dùng khung này rồi bấm Lưu.</p>
+              {selectedTemplateId && (
+                <p className="text-xs mt-0.5">
+                  <span className="text-slate-500">Đang áp dụng cho: </span>
+                  {activeClasses.length > 0 ? (
+                    <span className="font-semibold text-emerald-700">
+                      {activeClasses.map(classLabel).join(', ')} ({activeClasses.length} lớp)
+                    </span>
+                  ) : (
+                    <span className="italic text-slate-400">chưa có lớp nào</span>
+                  )}
+                </p>
+              )}
+              <p className="text-xs text-slate-500">Tích chọn các lớp dùng khung này rồi bấm Lưu.</p>
             </div>
 
             <button
