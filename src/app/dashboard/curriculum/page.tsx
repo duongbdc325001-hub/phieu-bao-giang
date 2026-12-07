@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useSchoolYear } from '@/components/school-year'
-import { PageHeader, BTN_PRIMARY, BTN_SECONDARY, BTN_ICON } from '@/components/ui/page'
+import { PageHeader, BTN_PRIMARY, BTN_ICON } from '@/components/ui/page'
 import * as XLSX from 'xlsx'
 import { BookOpen, RefreshCw, Upload, Trash2, Layers, Save, Eye, X, FilePlus, Download } from 'lucide-react'
 
@@ -586,54 +586,53 @@ export default function CurriculumPage() {
                       isSelected ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500' : 'bg-white border-slate-200 hover:border-slate-300'
                     }`}
                   >
-                    <div className="flex justify-between items-start gap-2">
-                      <span className="font-bold text-slate-900 text-sm">{tpl.title}</span>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                          {tpl.total_lessons} tiết
-                        </span>
-
-                        <button
-                          onClick={(e) => handleOpenViewModal(tpl, e)}
-                          title="Xem chi tiết bảng phân phối chương trình"
-                          className={`${BTN_SECONDARY} h-7 px-2`}
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Xem</span>
-                        </button>
-
-                        <button
-                          onClick={(e) => handleClickAppend(tpl, e)}
-                          disabled={loading}
-                          title="Bổ sung PPCT tháng mới: tiết được đánh số nối tiếp, tiết cũ giữ nguyên"
-                          className={`${BTN_SECONDARY} h-7 px-2`}
-                        >
-                          <FilePlus className="w-3.5 h-3.5" />
-                          <span>Bổ sung</span>
-                        </button>
-
-                        <button
-                          onClick={(e) => handleDownloadTemplate(tpl, e)}
-                          disabled={loading}
-                          title="Tải khung PPCT này về máy (Excel) để đối chiếu"
-                          className={`${BTN_SECONDARY} h-7 px-2`}
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>Tải về</span>
-                        </button>
-
-                        <button
-                          onClick={(e) => handleDeleteTemplate(tpl.id, tpl.title, e)}
-                          title="Xóa khung PPCT này"
-                          className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-bold text-slate-900 text-sm leading-snug break-words min-w-0">{tpl.title}</span>
+                      <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        {tpl.total_lessons} tiết
+                      </span>
                     </div>
-                    <div className="flex justify-between items-center mt-2 text-xs text-slate-500">
+
+                    <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-slate-500">
                       <span>Khối {tpl.grade} · {tpl.subject}</span>
                       <span className={assignedCount ? 'font-semibold text-emerald-700' : 'text-slate-400'}>{assignedCount ? `${assignedCount} lớp đang dùng` : 'Chưa gán lớp nào'}</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-0.5 mt-2.5 pt-2.5 border-t border-slate-200/70">
+                      <button
+                        onClick={(e) => handleOpenViewModal(tpl, e)}
+                        title="Xem chi tiết bảng phân phối chương trình"
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 h-7 px-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Xem</span>
+                      </button>
+                      <button
+                        onClick={(e) => handleClickAppend(tpl, e)}
+                        disabled={loading}
+                        title="Bổ sung PPCT tháng mới: tiết được đánh số nối tiếp, tiết cũ giữ nguyên"
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 h-7 px-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer disabled:opacity-50"
+                      >
+                        <FilePlus className="w-3.5 h-3.5" />
+                        <span>Bổ sung</span>
+                      </button>
+                      <button
+                        onClick={(e) => handleDownloadTemplate(tpl, e)}
+                        disabled={loading}
+                        title="Tải khung PPCT này về máy (Excel) để đối chiếu"
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 h-7 px-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer disabled:opacity-50"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Tải về</span>
+                      </button>
+                      <button
+                        onClick={(e) => handleDeleteTemplate(tpl.id, tpl.title, e)}
+                        title="Xóa khung PPCT này"
+                        aria-label="Xóa khung PPCT này"
+                        className="ml-auto p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 )
