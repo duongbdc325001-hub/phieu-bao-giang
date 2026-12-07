@@ -690,7 +690,7 @@ export default function CurriculumPage() {
                   )}
                 </p>
               )}
-              <p className="text-xs text-slate-500">Tích chọn các lớp dùng khung này rồi bấm Lưu.</p>
+              <p className="text-xs text-slate-500">Chọn các lớp dùng khung này rồi bấm Lưu.</p>
             </div>
 
             <button
@@ -756,13 +756,13 @@ export default function CurriculumPage() {
                                 className="w-3.5 h-3.5 shrink-0 accent-emerald-700 cursor-pointer"
                               />
                             </div>
-                            <div className="flex items-center gap-1 mt-0.5 min-w-0 text-[11px] leading-4">
-                              <span className="shrink-0 text-slate-500">{cls.subject}</span>
+                            <div className="mt-0.5 min-w-0 text-[11px] leading-4 break-words">
+                              <span className="text-slate-500">{cls.subject}</span>
                               {assignedTemplatesForClass.length > 0 ? (
                                 <>
-                                  <span className="shrink-0 text-slate-300">·</span>
+                                  <span className="text-slate-300"> · </span>
                                   <span
-                                    className={`truncate font-semibold ${
+                                    className={`font-semibold ${
                                       assignedTemplatesForClass.some((t) => t.id === selectedTemplateId)
                                         ? 'text-emerald-700'
                                         : 'text-slate-600'
@@ -773,8 +773,8 @@ export default function CurriculumPage() {
                                 </>
                               ) : (
                                 <>
-                                  <span className="shrink-0 text-slate-300">·</span>
-                                  <span className="truncate text-slate-400 italic">chưa gán</span>
+                                  <span className="text-slate-300"> · </span>
+                                  <span className="text-slate-400 italic">chưa gán</span>
                                 </>
                               )}
                             </div>
