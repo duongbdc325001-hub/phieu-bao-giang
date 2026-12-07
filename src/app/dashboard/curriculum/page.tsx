@@ -165,9 +165,16 @@ export default function CurriculumPage() {
 
     const { data: tData } = await supabase.from('curriculum_templates').select('*')
     if (tData) {
-      setTemplates(tData)
-      if (tData.length > 0 && !selectedTemplateId) {
-        setSelectedTemplateId(tData[0].id)
+      // Xếp theo khối (10 -> 11 -> 12), rồi theo môn, rồi theo tên khung
+      const sortedTpl = [...(tData as CurriculumTemplate[])].sort(
+        (a, b) =>
+          (Number(a.grade) || 0) - (Number(b.grade) || 0) ||
+          String(a.subject || '').localeCompare(String(b.subject || ''), 'vi') ||
+          String(a.title || '').localeCompare(String(b.title || ''), 'vi', { numeric: true })
+      )
+      setTemplates(sortedTpl)
+      if (sortedTpl.length > 0 && !selectedTemplateId) {
+        setSelectedTemplateId(sortedTpl[0].id)
       } else if (tData.length === 0) {
         setSelectedTemplateId('')
       }
@@ -588,14 +595,20 @@ export default function CurriculumPage() {
             {templates.length === 0 ? (
               <div className="p-6 text-center text-slate-400 text-xs">Chưa có khung PPCT nào.</div>
             ) : (
-              templates.map((tpl) => {
+              templates.map((tpl, idx) => {
                 const isSelected = tpl.id === selectedTemplateId
+                const newGrade = idx === 0 || templates[idx - 1].grade !== tpl.grade
                 const tplClasses = classesOfTemplate(tpl.id)
                 const assignedCount = tplClasses.length
 
                 return (
+                  <div key={tpl.id} className="space-y-2">
+                  {newGrade && (
+                    <div className={`px-0.5 pb-1 text-xs font-semibold text-slate-500 border-b border-slate-100 ${idx > 0 ? 'pt-2' : ''}`}>
+                      Khối {tpl.grade} · {templates.filter((t) => t.grade === tpl.grade).length} khung
+                    </div>
+                  )}
                   <div
-                    key={tpl.id}
                     onClick={() => setSelectedTemplateId(tpl.id)}
                     className={`p-3 rounded-lg border transition cursor-pointer relative group ${
                       isSelected ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500' : 'bg-white border-slate-200 hover:border-slate-300'
@@ -665,6 +678,7 @@ export default function CurriculumPage() {
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                  </div>
                   </div>
                 )
               })
