@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useSchoolYear } from '@/components/school-year'
 import { PageHeader, BTN_PRIMARY, BTN_SECONDARY, BTN_ICON } from '@/components/ui/page'
 import * as XLSX from 'xlsx'
-import { BookOpen, RefreshCw, Upload, Trash2, Layers, Save, Eye, X, FilePlus } from 'lucide-react'
+import { BookOpen, RefreshCw, Upload, Trash2, Layers, Save, Eye, X, FilePlus, Download } from 'lucide-react'
 
 interface CurriculumTemplate {
   id: string
@@ -430,6 +430,52 @@ export default function CurriculumPage() {
     }
   }
 
+  // TẢI VỀ khung PPCT ra Excel để đối chiếu (gộp các tiết liên tiếp cùng tên bài thành dải "1-3").
+  // File tải về có thể tải lên lại bằng nút "Tải PPCT (Excel)".
+  const handleDownloadTemplate = async (tpl: CurriculumTemplate, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setLoading(true)
+    try {
+      const { data, error } = await supabase
+        .from('curriculum_items')
+        .select('lesson_order, lesson_name')
+        .eq('template_id', tpl.id)
+        .order('lesson_order', { ascending: true })
+      if (error) throw error
+      const items = (data || []) as { lesson_order: number; lesson_name: string }[]
+      if (items.length === 0) {
+        alert('Khung này chưa có tiết nào.')
+        return
+      }
+
+      const rows: string[][] = [['Tiết theo PPCT', 'Tên bài / Nội dung']]
+      let i = 0
+      while (i < items.length) {
+        let j = i
+        while (
+          j + 1 < items.length &&
+          items[j + 1].lesson_name === items[i].lesson_name &&
+          Number(items[j + 1].lesson_order) === Number(items[j].lesson_order) + 1
+        ) j++
+        const a = Number(items[i].lesson_order)
+        const b = Number(items[j].lesson_order)
+        rows.push([a === b ? String(a) : `${a}-${b}`, items[i].lesson_name])
+        i = j + 1
+      }
+
+      const ws = XLSX.utils.aoa_to_sheet(rows)
+      ws['!cols'] = [{ wch: 16 }, { wch: 80 }]
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, 'PPCT')
+      const safeName = tpl.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'PPCT'
+      XLSX.writeFile(wb, `${safeName}.xlsx`)
+    } catch (err: any) {
+      alert('Lỗi tải về PPCT: ' + err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleDeleteTemplate = async (templateId: string, title: string, e: React.MouseEvent) => {
     e.stopPropagation()
     if (!confirm(`Bạn có chắc chắn muốn xóa khung PPCT "${title}" không?`)) return
@@ -564,6 +610,16 @@ export default function CurriculumPage() {
                         >
                           <FilePlus className="w-3.5 h-3.5" />
                           <span>Bổ sung</span>
+                        </button>
+
+                        <button
+                          onClick={(e) => handleDownloadTemplate(tpl, e)}
+                          disabled={loading}
+                          title="Tải khung PPCT này về máy (Excel) để đối chiếu"
+                          className={`${BTN_SECONDARY} h-7 px-2`}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Tải về</span>
                         </button>
 
                         <button
