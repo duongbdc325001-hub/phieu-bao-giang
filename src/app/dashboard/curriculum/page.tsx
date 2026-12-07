@@ -372,14 +372,21 @@ export default function CurriculumPage() {
       ;(existing || []).forEach((i: any) => existingByOrder.set(Number(i.lesson_order), String(i.lesson_name || '')))
       let currentMax = Math.max(0, ...existingByOrder.keys())
 
-      // Gộp tất cả file chọn (có thể chọn nhiều tháng một lúc, theo thứ tự tên file)
+      // Gộp tất cả file chọn (có thể chọn nhiều tháng một lúc, theo thứ tự tên file).
+      // Tiết trong file luôn được ĐÁNH SỐ NỐI TIẾP sau tiết cuối của khung, dù file ghi số gì
+      // (kể cả đánh lại từ 1). Giữ nguyên khoảng cách số tiết trong file (VD: dải "1-2" vẫn là 2 tiết).
+      // Tiết cũ KHÔNG bao giờ bị ghi đè.
+      const startMax = currentMax
       const sorted = Array.from(files).sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true }))
       const merged = new Map<number, string>()
       for (const file of sorted) {
-        const { finalItems } = await parseCurriculumFile(file, currentMax)
+        const { finalItems } = await parseCurriculumFile(file)
+        if (finalItems.length === 0) continue
+        const shift = currentMax - (finalItems[0].lesson_order - 1)
         finalItems.forEach((it) => {
-          merged.set(it.lesson_order, it.lesson_name)
-          if (it.lesson_order > currentMax) currentMax = it.lesson_order
+          const order = it.lesson_order + shift
+          merged.set(order, it.lesson_name)
+          if (order > currentMax) currentMax = order
         })
       }
 
@@ -388,25 +395,18 @@ export default function CurriculumPage() {
         return
       }
 
-      const orders = [...merged.keys()].sort((a, b) => a - b)
-      const added = orders.filter((o) => !existingByOrder.has(o))
-      const changed = orders.filter((o) => existingByOrder.has(o) && existingByOrder.get(o) !== merged.get(o))
-
-      let ask =
+      const orders = [...merged.keys()].sort((a, b) => a - b).filter((o) => !existingByOrder.has(o))
+      const ask =
         `Bổ sung vào khung "${tpl.title}":\n` +
-        `• Tiết ${orders[0]} → ${orders[orders.length - 1]} (${orders.length} tiết trong file)\n` +
-        `• Thêm mới: ${added.length} tiết`
-      if (changed.length > 0) {
-        const preview = changed.slice(0, 5).join(', ') + (changed.length > 5 ? ', ...' : '')
-        ask += `\n• Ghi đè tên bài: ${changed.length} tiết đã có (tiết ${preview})`
-      }
-      ask += `\n\nCác tiết cũ khác và các lớp đang gán được giữ nguyên. Tiếp tục?`
+        `• Khung đang có: ${startMax} tiết\n` +
+        `• Thêm ${orders.length} tiết mới, đánh số nối tiếp: tiết ${orders[0]} → ${orders[orders.length - 1]}\n\n` +
+        `Các tiết cũ và các lớp đang gán được giữ nguyên. Tiếp tục?`
       if (!confirm(ask)) return
 
       const rows = orders.map((o) => ({ template_id: tpl.id, lesson_order: o, lesson_name: merged.get(o)! }))
       const { error: upErr } = await supabase
         .from('curriculum_items')
-        .upsert(rows, { onConflict: 'template_id, lesson_order' })
+        .insert(rows)
       if (upErr) throw upErr
 
       const newTotal = Math.max(Number(tpl.total_lessons) || 0, currentMax)
@@ -418,7 +418,7 @@ export default function CurriculumPage() {
         if (tErr) throw tErr
       }
 
-      alert(`Đã bổ sung ${added.length} tiết mới${changed.length ? `, cập nhật ${changed.length} tiết` : ''}. Khung hiện có ${newTotal} tiết.`)
+      alert(`Đã bổ sung ${orders.length} tiết mới (tiết ${orders[0]} → ${orders[orders.length - 1]}). Khung hiện có ${newTotal} tiết.`)
       loadData()
     } catch (err: any) {
       alert('Lỗi bổ sung PPCT: ' + err.message)
@@ -559,7 +559,7 @@ export default function CurriculumPage() {
                         <button
                           onClick={(e) => handleClickAppend(tpl, e)}
                           disabled={loading}
-                          title="Bổ sung tiết từ file Excel (VD: PPCT tháng mới) — không xóa tiết cũ"
+                          title="Bổ sung PPCT tháng mới: tiết được đánh số nối tiếp, tiết cũ giữ nguyên"
                           className={`${BTN_SECONDARY} h-7 px-2`}
                         >
                           <FilePlus className="w-3.5 h-3.5" />
