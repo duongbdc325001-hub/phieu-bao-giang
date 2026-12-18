@@ -1,1 +1,2 @@
 @AGENTS.md
+@BAN_GIAO_CLAUDE.md
