@@ -1,5 +1,6 @@
 "use client";
-// Màn hình 1 bài chấm: 5 bước ① Đáp án ② Chụp ③ SBD ④ Câu lỗi ⑤ Điểm (như session_screen.dart).
+// Màn hình 1 bài chấm – bản web gọn, 3 bước: ① Đáp án (thang điểm + Quét QR / File Excel) ② Chấm (1 nút CHỤP PHIẾU,
+// danh sách phiếu ngay dưới, bấm phiếu cần xem là soát) ③ Kết quả (soát nốt chỗ cần xem rồi bảng điểm + tra bài).
 import { ArrowLeft, Check, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -7,10 +8,9 @@ import { useSessionController } from "@/lib/omr/controller";
 import { omr } from "@/lib/omr/engine";
 import { persist } from "@/lib/omr/store";
 import { type Session, active, idQueue, qQueue } from "@/lib/omr/session";
-import { KeysTab } from "./KeysTab";
-import { IdTab, QTab } from "./ReviewTabs";
 import { ResultsTab } from "./ResultsTab";
 import { ScanTab } from "./ScanTab";
+import { StartTab } from "./StartTab";
 import { Toaster, toast } from "./ui";
 
 export const BASE_PATH = "/dashboard/cham-bai";
@@ -48,16 +48,12 @@ export function SessionView({ id, onSaved }: { id: string; onSaved?: (s: Session
   const skip = !!s.skip_sbd;
   const nId = idQueue(s).length, nQ = qQueue(s).length;
   const nKeys = Object.keys(s.keys).length, nSheets = active(s).length;
+  const nRev = nId + nQ;
   const steps: { label: string; sub: string; count?: number; state: StepState }[] = [
-    { label: "Đáp án", sub: nKeys ? `${nKeys} mã đề` : "Chưa nhập", count: nKeys || undefined, state: nKeys ? "done" : "warn" },
-    { label: "Chụp", sub: nSheets ? `${nSheets} phiếu` : "Chưa có phiếu", count: nSheets || undefined, state: nSheets ? "done" : "todo" },
-    {
-      label: skip ? "Mã đề" : "SBD",
-      sub: !nSheets ? (skip ? "Bỏ qua SBD" : "Soát SBD") : nId ? `${nId} cần soát` : skip ? "Bỏ qua SBD" : "Đã ổn",
-      count: nId || undefined, state: !nSheets ? "todo" : nId ? "warn" : "done",
-    },
-    { label: "Câu lỗi", sub: !nSheets ? "Soát câu" : nQ ? `${nQ} cần soát` : "Đã ổn", count: nQ || undefined, state: !nSheets ? "todo" : nQ ? "warn" : "done" },
-    { label: "Điểm", sub: s.graded ? "Đã chấm" : "Chưa chấm", state: s.graded ? "done" : "todo" },
+    { label: "Đáp án", sub: nKeys ? `${nKeys} mã đề` : "Chưa nhập", state: nKeys ? "done" : "warn" },
+    { label: "Chấm", sub: nSheets ? `${nSheets} phiếu` : "Chụp phiếu", count: nSheets || undefined, state: nSheets ? "done" : "todo" },
+    { label: "Kết quả", sub: !nSheets ? "Chưa chấm" : nRev ? `${nRev} chỗ cần xem` : s.graded ? "Đã chấm" : "Chưa chấm",
+      count: nRev || undefined, state: nRev ? "warn" : s.graded ? "done" : "todo" },
   ];
   const toggleSkip = () => {
     const v = !skip;
@@ -65,7 +61,7 @@ export function SessionView({ id, onSaved }: { id: string; onSaved?: (s: Session
     try { localStorage.setItem(SKIP_SBD_PREF, v ? "1" : "0"); } catch { /* chế độ riêng tư: bỏ qua */ }
     toast(v ? "Đã bỏ qua soát SBD: chỉ soát mã đề" : "Đã bật lại soát SBD");
   };
-  const cur = tab ?? ctl.initialStep;
+  const cur = tab ?? (ctl.initialStep === 4 ? 2 : ctl.initialStep === 1 ? 1 : 0);
 
   return (
     <div className="mx-auto max-w-3xl pb-24">
@@ -78,15 +74,7 @@ export function SessionView({ id, onSaved }: { id: string; onSaved?: (s: Session
             onClick={() => { const n = prompt("Tên bài chấm", s.name)?.trim(); if (n) ctl.mutate((s) => { s.name = n; }); }}>
             <Pencil size={16} />
           </button>
-          <button role="switch" aria-checked={skip} onClick={toggleSkip}
-            title="Chấm bằng điện thoại cá nhân, học sinh không cần tô SBD: chỉ soát mã đề"
-            className={`flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-              skip ? "border-emerald-600 bg-emerald-50 text-emerald-700" : "border-slate-300 text-slate-600 hover:bg-slate-50"}`}>
-            <span className={`relative h-4 w-7 rounded-full transition ${skip ? "bg-emerald-600" : "bg-slate-300"}`}>
-              <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all ${skip ? "left-3.5" : "left-0.5"}`} />
-            </span>
-            Bỏ qua SBD
-          </button>
+          {skip && <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700" title="Đổi ở ① Bắt đầu › Nâng cao">Bỏ qua SBD</span>}
         </div>
         <nav aria-label="Các bước chấm" className="border-t border-slate-100 px-1 pb-2 pt-3">
           <ol className="flex">
@@ -117,11 +105,9 @@ export function SessionView({ id, onSaved }: { id: string; onSaved?: (s: Session
       </header>
       {engine && <p className="m-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{engine}</p>}
       <main className="py-3">
-        {cur === 0 && <KeysTab ctl={ctl} />}
-        {cur === 1 && <ScanTab ctl={ctl} />}
-        {cur === 2 && <IdTab ctl={ctl} />}
-        {cur === 3 && <QTab ctl={ctl} />}
-        {cur === 4 && <ResultsTab ctl={ctl} />}
+        {cur === 0 && <StartTab ctl={ctl} onGo={setTab} onToggleSkip={toggleSkip} />}
+        {cur === 1 && <ScanTab ctl={ctl} onGo={setTab} />}
+        {cur === 2 && <ResultsTab ctl={ctl} onGo={setTab} />}
       </main>
       <Toaster />
     </div>

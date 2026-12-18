@@ -1,5 +1,6 @@
 "use client";
-// ③ Soát SBD / mã đề và ④ Soát câu bị gắn cờ (như id_review.dart, question_review.dart).
+// ③ Cần xem: MỘT danh sách chung như TN19 – phiếu lỗi / SBD / mã đề trước, câu bị gắn cờ sau
+// (dùng lại màn soát SBD / mã đề và soát câu của app: id_review.dart, question_review.dart).
 import { Check, ChevronLeft, ChevronRight, CircleCheck, Circle, Play } from "lucide-react";
 import { useState } from "react";
 import type { Ctl } from "@/lib/omr/controller";
@@ -20,31 +21,6 @@ function Empty({ text }: { text: string }) {
   );
 }
 
-// ====================================================================== ③ SBD / mã đề
-export function IdTab({ ctl }: { ctl: Ctl }) {
-  const s = ctl.s!;
-  const q = idQueue(s);
-  const [cur, setCur] = useState<SheetRec | null>(null);
-  const skip = !!s.skip_sbd;
-  if (!q.length) return <Empty text={s.sheets.some((x) => !x.dropped) ? (skip ? "Mã đề đều ổn (đang bỏ qua soát SBD)." : "SBD và mã đề đều ổn.") : "Chưa có phiếu nào."} />;
-  return (
-    <div className="space-y-3">
-      <Btn tone="primary" className="w-full py-3" onClick={() => setCur(q[0][0])}><Play size={18} />Soát lần lượt {q.length} phiếu</Btn>
-      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-        {q.map(([sh, pr]) => (
-          <li key={sh.id}>
-            <button className="w-full px-4 py-2.5 text-left hover:bg-slate-50" onClick={() => setCur(sh)}>
-              <div className="text-sm font-medium">{sh.ok ? (skip ? `Mã đề ${sh.made} · ${sh.name}` : `SBD ${sh.sbd} · Mã đề ${sh.made}`) : sh.name}</div>
-              <div className={`text-xs ${pr.some((p) => p.blocking) ? "text-red-600" : "text-amber-700"}`}>{pr.map((p) => p.msg).join(" • ")}</div>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {cur && <IdReviewer ctl={ctl} first={cur} onClose={() => setCur(null)} />}
-    </div>
-  );
-}
-
 /** Ô chọn SBD / mã đề ban đầu của 1 phiếu (như _show trong id_review.dart). */
 function idSel(s: Session, x: SheetRec): Record<string, string> {
   const t = tplOf(s, x);
@@ -58,7 +34,7 @@ function idSel(s: Session, x: SheetRec): Record<string, string> {
   return sl;
 }
 
-function IdReviewer({ ctl, first, onClose }: { ctl: Ctl; first: SheetRec; onClose: () => void }) {
+export function IdReviewer({ ctl, first, onClose, onDone }: { ctl: Ctl; first: SheetRec; onClose: () => void; onDone?: () => void }) {
   const s = ctl.s!;
   const [sh, setSh] = useState(first);
   const [sel, setSel] = useState<Record<string, string>>(() => idSel(s, first));
@@ -90,7 +66,7 @@ function IdReviewer({ ctl, first, onClose }: { ctl: Ctl; first: SheetRec; onClos
 
   const next = () => {
     const rest = idQueue(s).map(([x]) => x).filter((x) => x !== sh);
-    if (!rest.length) { toast(skip ? "✓ Đã soát xong mã đề" : "✓ Đã soát xong SBD / mã đề"); onClose(); return; }
+    if (!rest.length) { toast(skip ? "✓ Đã soát xong mã đề" : "✓ Đã soát xong SBD / mã đề"); (onDone ?? onClose)(); return; }
     show(rest.find((x) => x.id > sh.id) ?? rest[0]);
   };
   const confirmIt = () => {
@@ -147,49 +123,7 @@ function IdReviewer({ ctl, first, onClose }: { ctl: Ctl; first: SheetRec; onClos
   );
 }
 
-// ====================================================================== ④ câu bị gắn cờ
-export function QTab({ ctl }: { ctl: Ctl }) {
-  const s = ctl.s!;
-  const [onlyPending, setOnly] = useState(true);
-  const [start, setStart] = useState<QItem | null>(null);
-  const all = qItems(s);
-  const items = onlyPending ? all.filter((it) => !it.sh.q_done[it.key]) : all;
-  const pending = all.filter((it) => !it.sh.q_done[it.key]).length;
-  if (idQueue(s).length && all.length === 0) return <Empty text={"Soát xong SBD / mã đề ở bước ③ trước."} />;
-  return (
-    <div className="space-y-3">
-      <Btn tone="primary" className="w-full py-3" disabled={!items.length} onClick={() => setStart(items[0])}>
-        <Play size={18} />{pending ? `Soát lần lượt ${pending} câu` : `Đã soát xong ${all.length} câu`}
-      </Btn>
-      <label className="flex items-center gap-2 px-1 text-sm text-slate-600">
-        <input type="checkbox" checked={onlyPending} onChange={(e) => setOnly(e.target.checked)} className="h-4 w-4 accent-emerald-600" />
-        Chỉ hiện câu chưa xong
-      </label>
-      {items.length === 0 ? (
-        <Empty text={all.length === 0 ? "Không có câu nào bị gắn cờ." : "Đã soát xong các câu lỗi.\nChuyển sang ⑤ Điểm."} />
-      ) : (
-        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-          {items.map((it) => {
-            const done = !!it.sh.q_done[it.key];
-            return (
-              <li key={`${it.sh.id}|${it.key}`}>
-                <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50" onClick={() => setStart(it)}>
-                  {done ? <CircleCheck size={18} className="shrink-0 text-emerald-500" /> : <Circle size={18} className="shrink-0 text-amber-500" />}
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">Câu {it.key} · {sbdShown(s, it.sh) ? `SBD ${it.sh.sbd}` : it.sh.name} · Mã {it.sh.made}</span>
-                    <span className="block text-xs text-slate-500">{it.why} · máy đọc: {dispAnswer(it.key, it.sh.answers[it.key] ?? "")}</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {start && <QReviewer ctl={ctl} onlyPending={onlyPending} start={start} onClose={() => setStart(null)} />}
-    </div>
-  );
-}
-
+// ====================================================================== soát 1 câu bị gắn cờ
 /** Trạng thái ban đầu khi mở 1 câu (như _load trong question_review.dart). */
 function qFields(it: QItem) {
   const g = groupsFromAnswer(it.key, it.sh.answers[it.key] ?? "", it.sh);
@@ -200,7 +134,7 @@ function qFields(it: QItem) {
   return { sel, voidQ, p3: answerFromGroups(it.key, sel) };
 }
 
-function QReviewer({ ctl, onlyPending, start, onClose }: { ctl: Ctl; onlyPending: boolean; start: QItem; onClose: () => void }) {
+export function QReviewer({ ctl, onlyPending, start, onClose }: { ctl: Ctl; onlyPending: boolean; start: QItem; onClose: () => void }) {
   const s = ctl.s!;
   const [cur, setCur] = useState({ sheet: start.sh.id, key: start.key });
   const [sel, setSel] = useState<Record<string, string>>(() => qFields(start).sel);
@@ -301,5 +235,89 @@ function QReviewer({ ctl, onlyPending, start, onClose }: { ctl: Ctl; onlyPending
       </div>
       <Modal open={whole} onClose={() => setWhole(false)} title={it.sh.name} full><WholeSheet sid={s.id} sh={it.sh} /></Modal>
     </Modal>
+  );
+}
+
+// ====================================================================== ③ Cần xem (gộp)
+export function ReviewTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => void }) {
+  const s = ctl.s!;
+  const ids = idQueue(s);
+  const all = qItems(s);
+  const [onlyPending, setOnly] = useState(true);
+  const [idStart, setIdStart] = useState<SheetRec | null>(null);
+  const [qStart, setQStart] = useState<QItem | null>(null);
+  const items = onlyPending ? all.filter((it) => !it.sh.q_done[it.key]) : all;
+  const pending = all.filter((it) => !it.sh.q_done[it.key]);
+  const total = ids.length + pending.length;
+  const skip = !!s.skip_sbd;
+  /** Soát lần lượt: phiếu / SBD / mã đề trước, xong tự sang các câu. */
+  const startAll = () => { if (ids.length) setIdStart(ids[0][0]); else if (pending.length) setQStart(pending[0]); };
+  const idDone = () => {
+    setIdStart(null);
+    const p = qItems(s).filter((it) => !it.sh.q_done[it.key]);
+    if (p.length) setQStart(p[0]);
+  };
+
+  if (!s.sheets.some((x) => !x.dropped)) return <Empty text="Chưa có phiếu nào." />;
+  return (
+    <div className="space-y-3">
+      {total > 0 && <p className="px-1 text-sm text-slate-600">Soát xong {total} chỗ cần xem là có bảng điểm.</p>}
+      {total > 0 ? (
+        <Btn tone="primary" className="w-full py-3 text-base" onClick={startAll}><Play size={18} />Soát lần lượt {total} chỗ cần xem</Btn>
+      ) : (
+        <div className="space-y-3">
+          <Empty text={"Không còn gì cần xem."} />
+          <Btn tone="primary" className="w-full py-3 text-base" onClick={() => onGo(2)}>Xem kết quả →</Btn>
+        </div>
+      )}
+
+      {ids.length > 0 && (
+        <section>
+          <h3 className="mb-1.5 px-1 text-sm font-semibold text-slate-700">Phiếu · {skip ? "mã đề" : "SBD / mã đề"} ({ids.length})</h3>
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+            {ids.map(([sh, pr]) => (
+              <li key={sh.id}>
+                <button className="w-full px-4 py-2.5 text-left hover:bg-slate-50" onClick={() => setIdStart(sh)}>
+                  <div className="text-sm font-medium">{sh.ok ? (skip ? `Mã đề ${sh.made} · ${sh.name}` : `SBD ${sh.sbd} · Mã đề ${sh.made}`) : sh.name}</div>
+                  <div className={`text-xs ${pr.some((p) => p.blocking) ? "text-red-600" : "text-amber-700"}`}>{pr.map((p) => p.msg).join(" • ")}</div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {all.length > 0 && (
+        <section>
+          <div className="mb-1.5 flex items-center gap-2 px-1">
+            <h3 className="text-sm font-semibold text-slate-700">Câu cần xem ({pending.length}{pending.length !== all.length ? `/${all.length}` : ""})</h3>
+            <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-600">
+              <input type="checkbox" checked={onlyPending} onChange={(e) => setOnly(e.target.checked)} className="h-4 w-4 accent-emerald-600" />
+              Chỉ câu chưa xong
+            </label>
+          </div>
+          {items.length === 0 ? <p className="px-1 text-xs text-slate-500">Đã soát xong các câu.</p> : (
+            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+              {items.map((it) => {
+                const done = !!it.sh.q_done[it.key];
+                return (
+                  <li key={`${it.sh.id}|${it.key}`}>
+                    <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50" onClick={() => setQStart(it)}>
+                      {done ? <CircleCheck size={18} className="shrink-0 text-emerald-500" /> : <Circle size={18} className="shrink-0 text-amber-500" />}
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium">Câu {it.key} · {sbdShown(s, it.sh) ? `SBD ${it.sh.sbd}` : it.sh.name} · Mã {it.sh.made}</span>
+                        <span className="block text-xs text-slate-500">{it.why} · máy đọc: {dispAnswer(it.key, it.sh.answers[it.key] ?? "")}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+      {idStart && <IdReviewer ctl={ctl} first={idStart} onClose={() => setIdStart(null)} onDone={idDone} />}
+      {qStart && <QReviewer ctl={ctl} onlyPending={onlyPending} start={qStart} onClose={() => setQStart(null)} />}
+    </div>
   );
 }
