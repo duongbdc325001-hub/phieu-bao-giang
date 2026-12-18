@@ -1515,12 +1515,18 @@ OMR_API char* omr_detect(const unsigned char* gray, int width, int height, int s
         out["squares"] = (int)sq0.size();
         vector<std::shared_ptr<Template>> tpls;
         { std::lock_guard<std::mutex> lk(g_mu); tpls = g_tpls; }
-        for (int flip = 0; flip < 2 && !out["found"].get<bool>(); flip++) {
+        // Chọn mẫu KHỚP NHẤT (tỉ lệ ô mốc thấy được cao nhất), không lấy mẫu đầu tiên nắn được: các phiếu cùng
+        // khổ (vd 50-10-12 Bộ và HSG Phú Thọ) đều "nắn được" nhưng mẫu sai cho khung lệch, thiếu ô mốc -> không tự chụp.
+        double best = -1;
+        for (int flip = 0; flip < 2 && best < 1.0; flip++) {
             vector<Sq> sq = sq0;
             if (flip) for (auto& q : sq) { q.x = W - 1 - q.x; q.y = H - 1 - q.y; }
             for (auto& t : tpls) {
                 try {
                     auto [Hinv, n_mk] = register_sheet(img, *t, &sq);
+                    int tot = 4 + (int)t->local.size();
+                    double ratio = (double)n_mk / tot;
+                    if (ratio <= best) continue;
                     cv::Mat Hm = Hinv.inv();
                     vector<cv::Point2f> c = persp(t->corners, Hm);
                     json cs = json::array();
@@ -1529,12 +1535,14 @@ OMR_API char* omr_detect(const unsigned char* gray, int width, int height, int s
                         if (flip) { x = W - 1 - x; y = H - 1 - y; }
                         cs.push_back({x / W, y / H});
                     }
+                    best = ratio;
                     out["found"] = true; out["corners"] = cs; out["template_id"] = t->id;
-                    out["markers"] = n_mk; out["markers_total"] = 4 + (int)t->local.size();
+                    out["markers"] = n_mk; out["markers_total"] = tot;
                     out["upside_down"] = flip == 1;
-                    break;
+                    if (ratio >= 1.0) break;
                 } catch (const SheetError&) {} catch (const cv::Exception&) {}
             }
+            if (best >= 0.75) break;           // mặt xuôi đã khớp tốt: không thử lộn ngược
         }
     } catch (const std::exception& e) {
         out["error"] = e.what();
