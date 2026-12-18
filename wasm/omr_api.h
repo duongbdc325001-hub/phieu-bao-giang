@@ -19,6 +19,9 @@ extern "C" {
 /* Phiên bản API. */
 OMR_API int omr_version(void);
 
+/* Số luồng nội bộ của OpenCV (chấm nhiều phiếu song song thì đặt 1). */
+OMR_API void omr_set_threads(int n);
+
 /* Nạp 1 mẫu phiếu: nội dung file *_toado.json (UTF-8) và (tùy chọn) ảnh *_ref.png.
    Trả về số mẫu đang có, -1 nếu lỗi. Gọi lại với cùng template id thì thay mẫu cũ. */
 OMR_API int omr_add_template(const char* json_text, const unsigned char* ref_png, int ref_len);
@@ -35,6 +38,7 @@ OMR_API char* omr_read_bgr(const unsigned char* bgr, int width, int height, int 
                            unsigned char** warped_jpg, int* warped_len);
 
 OMR_API void omr_free(void* p);
+
 
 /* ---- API v2 (app điện thoại) ---- */
 /* Cấp bộ nhớ để truyền dữ liệu vào lõi; giải phóng bằng omr_free. */

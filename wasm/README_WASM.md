@@ -3,7 +3,9 @@
 Chỉ cần làm khi **sửa `omr_core.cpp`** (lõi dùng chung với app Android / bản máy tính).
 File đã build sẵn nằm ở `public/omr/omr.js` + `public/omr/omr.wasm`. Web chỉ cần hai file này, không cần build lại.
 
-`omr_core.cpp` và `omr_api.h` là **bản y nguyên** từ app `omr_app/native/` (v1.5.3).
+`omr_core.cpp` và `omr_api.h` là lõi của **app máy tính TN19** (`loi_cpp/src/`, 12/2026) + phần cuối file
+"bổ sung cho app điện thoại" (API v2/v3: `omr_read2`, `omr_detect`, `omr_annotate`, QR) giữ từ lõi app Android 1.7.2.
+Sửa lõi ở TN19 thì chép đè phần đầu, giữ nguyên phần cuối đó.
 `omr_web.cpp` chỉ thêm 3 hàm nhận ảnh RGBA từ canvas (`omrw_read_rgba`, `omrw_detect_rgba`, `omrw_qr_rgba`).
 Sửa lõi ở app rồi chép đè 2 file đó vào đây, build lại là web chấm giống app.
 
@@ -40,6 +42,8 @@ OCV=$HOME/ocv-wasm OCV_SIMD=$HOME/ocv-wasm-simd ./wasm/build.sh
 ```
 
 ## Ghi chú kỹ thuật
+- Bản 12/2026 build bằng emscripten 3.1.50 + LLVM 18.1 của hệ điều hành (Ubuntu 24.04, `LLVM_ROOT=/usr/lib/llvm-18/bin`)
+  + binaryen 116 tự build (máy build không tải được bộ emsdk). Kết quả trên 179 phiếu thật trùng bản native TN19.
 - `-fwasm-exceptions`: lõi dùng try/catch nhiều. Cần Safari 15.2+ / Chrome 95+ (iPhone iOS 15.2 trở lên).
 - Có 2 bản lõi: `omr-simd.wasm` (WebAssembly SIMD: Chrome 91+, Safari 16.4+) và `omr.wasm` (máy cũ).
   `engine.ts` và `sw.js` tự chọn bản theo trình duyệt. Hai bản cho kết quả chấm giống nhau.

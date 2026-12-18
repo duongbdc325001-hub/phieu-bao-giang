@@ -2,7 +2,7 @@
 // Bộ điều khiển 1 phiên chấm: giữ Session trong bộ nhớ, đọc ảnh nối tiếp bằng lõi C++, tự lưu IndexedDB.
 // Tương đương SessionController (lib/app_state.dart) của app điện thoại.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { idleReader, omrReader, readerCount } from "./engine";
+import { idleReader, omrReader, readSide, readerCount } from "./engine";
 import type { Loaded } from "./sources";
 import { getSession, putImage, putSession } from "./store";
 import {
@@ -134,7 +134,8 @@ export function useSessionController(id: string, onSaved?: (s: Session) => Promi
           try { src = await loadJob(job); }
           catch (e) { throw new Error(`Không mở được file ảnh (${(e as Error).message || "định dạng không hỗ trợ"})`); }
           const eng = omrReader(slot);
-          const read = (x: Loaded, tid: string | null) => "file" in x ? eng.readFile(x.file, 2600, tid) : eng.readRgba(x.img, 2600, tid);
+          const side = readSide();
+          const read = (x: Loaded, tid: string | null) => "file" in x ? eng.readFile(x.file, side, tid) : eng.readRgba(x.img, side, tid);
           // khoá mẫu (như app 1.6.1): đọc theo mẫu đã nhận ở phiếu đầu -> nhanh hơn, không nhận nhầm mẫu.
           // Đọc lỗi khi đang khoá thì thử lại mọi mẫu (web không giữ ảnh gốc để "Đọc lại" sau).
           const lock = ref.current ? tplLock(ref.current) : null;
