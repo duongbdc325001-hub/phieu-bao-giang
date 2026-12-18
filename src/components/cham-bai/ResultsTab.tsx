@@ -1,5 +1,6 @@
 "use client";
-// ④ Kết quả: bảng điểm, tra bài (phúc khảo), thống kê, xuất Excel 6 trang + ảnh đã chấm (như results_tab.dart).
+// ③ Kết quả: còn chỗ cần xem thì soát trước (1 danh sách chung); xong thì bảng điểm + tra bài (phúc khảo) + Xuất Excel;
+// phổ điểm, câu nhiều học sinh sai thu vào "Thống kê".
 import { Download, FileSpreadsheet, Images, Loader2, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Ctl } from "@/lib/omr/controller";
@@ -7,6 +8,7 @@ import { omr } from "@/lib/omr/engine";
 import { buildResultXlsx, gradedImageName, gradedSpec, questionColumns, sortedActive, statsOf } from "@/lib/omr/export";
 import { getImage } from "@/lib/omr/store";
 import { type Session, type SheetRec, idQueue, qQueue, readyToGrade, sbdShown, studentName } from "@/lib/omr/session";
+import { ReviewTab } from "./ReviewTabs";
 import { lotTemplate } from "./StartTab";
 import { Badge, Btn, Card, Modal, downloadBytes, toast } from "./ui";
 
@@ -32,15 +34,16 @@ export function ResultsTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => vo
   const noKeys = !Object.keys(s.keys).length;
   const nId = idQueue(s).length, nQ = qQueue(s).length;
 
+  const hasSheets = s.sheets.some((x) => !x.dropped && x.ok);
+  if (hasSheets && nId + nQ > 0) return <ReviewTab ctl={ctl} onGo={onGo} />;
   if (noKeys || !readyToGrade(s) || !s.graded) {
     return (
       <Card title="Chưa chấm được">
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
-          {noKeys && <li>Chưa có đáp án (bước ① Bắt đầu, thẻ Đáp án)</li>}
-          {!s.sheets.some((x) => !x.dropped && x.ok) && <li>Chưa có phiếu đọc được (bước ① Bắt đầu, thẻ Phiếu bài thi)</li>}
-          {nId + nQ > 0 && <li>Còn {nId + nQ} chỗ cần xem (bước ③)</li>}
+          {noKeys && <li>Chưa có đáp án (bước ① Đáp án)</li>}
+          {!hasSheets && <li>Chưa có phiếu đọc được (bước ② Chấm)</li>}
         </ul>
-        {nId + nQ > 0 && <Btn tone="primary" className="mt-3 w-full" onClick={() => onGo(2)}>Sang Cần xem →</Btn>}
+        <Btn tone="primary" className="mt-3 w-full" onClick={() => onGo(noKeys ? 0 : 1)}>{noKeys ? "Nạp đáp án →" : "Chụp phiếu →"}</Btn>
       </Card>
     );
   }
@@ -94,15 +97,6 @@ export function ResultsTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => vo
         </Btn>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 text-center">
-        {[["Phiếu", st.n], ["TB", st.mean?.toFixed(2)], ["Cao", st.max?.toFixed(2)], ["Thấp", st.min?.toFixed(2)]].map(([l, v]) => (
-          <div key={l as string} className="rounded-xl border border-slate-200 bg-white py-2">
-            <div className="text-lg font-semibold">{v ?? "—"}</div>
-            <div className="text-xs text-slate-500">{l}</div>
-          </div>
-        ))}
-      </div>
-
       <p className="px-1 text-xs text-slate-500">Mẫu phiếu của lô: <span className="font-medium text-slate-700">{lot.text}</span></p>
 
       <Card title="Bảng điểm" right={<span className="text-xs text-slate-500">bấm 1 dòng để xem bài đã chấm</span>}>
@@ -141,6 +135,18 @@ export function ResultsTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => vo
         </div>
       </Card>
 
+      <details className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-700">Thống kê (điểm TB, phổ điểm, câu nhiều học sinh sai)</summary>
+        <div className="mt-3 space-y-4">
+      <div className="grid grid-cols-4 gap-2 text-center">
+        {[["Phiếu", st.n], ["TB", st.mean?.toFixed(2)], ["Cao", st.max?.toFixed(2)], ["Thấp", st.min?.toFixed(2)]].map(([l, v]) => (
+          <div key={l as string} className="rounded-xl border border-slate-200 bg-white py-2">
+            <div className="text-lg font-semibold">{v ?? "—"}</div>
+            <div className="text-xs text-slate-500">{l}</div>
+          </div>
+        ))}
+      </div>
+
       <Card title="Phổ điểm">
         <div className="flex h-28 items-end gap-1">
           {st.hist.map((n, i) => (
@@ -164,6 +170,9 @@ export function ResultsTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => vo
           ))}
         </ul>
       </Card>
+
+        </div>
+      </details>
 
       <Modal open={!!show} onClose={() => setShow(null)} full
         title={show && <span>{sbdShown(s, show) ? `SBD ${show.sbd}` : show.name} · Mã {show.made} · <Badge tone="green">{show.grade?.tong.toFixed(2)}</Badge></span>}>

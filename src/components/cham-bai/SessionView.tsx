@@ -1,6 +1,6 @@
 "use client";
-// Màn hình 1 bài chấm, 4 bước gọn như app máy tính TN19: ① Bắt đầu (thang điểm + Đáp án / Phiếu bài thi / Danh sách lớp
-// + nút CHẤM) ② Phiếu ③ Cần xem (SBD / mã đề / câu lỗi chung 1 danh sách) ④ Kết quả (tra bài phúc khảo).
+// Màn hình 1 bài chấm – bản web gọn, 3 bước: ① Đáp án (thang điểm + Quét QR / File Excel) ② Chấm (1 nút CHỤP PHIẾU,
+// danh sách phiếu ngay dưới, bấm phiếu cần xem là soát) ③ Kết quả (soát nốt chỗ cần xem rồi bảng điểm + tra bài).
 import { ArrowLeft, Check, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -8,7 +8,6 @@ import { useSessionController } from "@/lib/omr/controller";
 import { omr } from "@/lib/omr/engine";
 import { persist } from "@/lib/omr/store";
 import { type Session, active, idQueue, qQueue } from "@/lib/omr/session";
-import { ReviewTab } from "./ReviewTabs";
 import { ResultsTab } from "./ResultsTab";
 import { ScanTab } from "./ScanTab";
 import { StartTab } from "./StartTab";
@@ -51,10 +50,10 @@ export function SessionView({ id, onSaved }: { id: string; onSaved?: (s: Session
   const nKeys = Object.keys(s.keys).length, nSheets = active(s).length;
   const nRev = nId + nQ;
   const steps: { label: string; sub: string; count?: number; state: StepState }[] = [
-    { label: "Bắt đầu", sub: !nKeys ? "Cần đáp án" : !nSheets ? "Cần phiếu" : `${nKeys} mã · ${nSheets} phiếu`, state: nKeys && nSheets ? "done" : nKeys ? "todo" : "warn" },
-    { label: "Phiếu", sub: nSheets ? `${nSheets} phiếu` : "Chưa có", count: nSheets || undefined, state: nSheets ? "done" : "todo" },
-    { label: "Cần xem", sub: !nSheets ? "Chưa có phiếu" : nRev ? `${nRev} chỗ` : "Đã ổn", count: nRev || undefined, state: !nSheets ? "todo" : nRev ? "warn" : "done" },
-    { label: "Kết quả", sub: s.graded ? "Đã chấm" : "Chưa chấm", state: s.graded ? "done" : "todo" },
+    { label: "Đáp án", sub: nKeys ? `${nKeys} mã đề` : "Chưa nhập", state: nKeys ? "done" : "warn" },
+    { label: "Chấm", sub: nSheets ? `${nSheets} phiếu` : "Chụp phiếu", count: nSheets || undefined, state: nSheets ? "done" : "todo" },
+    { label: "Kết quả", sub: !nSheets ? "Chưa chấm" : nRev ? `${nRev} chỗ cần xem` : s.graded ? "Đã chấm" : "Chưa chấm",
+      count: nRev || undefined, state: nRev ? "warn" : s.graded ? "done" : "todo" },
   ];
   const toggleSkip = () => {
     const v = !skip;
@@ -62,7 +61,7 @@ export function SessionView({ id, onSaved }: { id: string; onSaved?: (s: Session
     try { localStorage.setItem(SKIP_SBD_PREF, v ? "1" : "0"); } catch { /* chế độ riêng tư: bỏ qua */ }
     toast(v ? "Đã bỏ qua soát SBD: chỉ soát mã đề" : "Đã bật lại soát SBD");
   };
-  const cur = tab ?? (ctl.initialStep === 4 ? 3 : 0);
+  const cur = tab ?? (ctl.initialStep === 4 ? 2 : ctl.initialStep === 1 ? 1 : 0);
 
   return (
     <div className="mx-auto max-w-3xl pb-24">
@@ -107,9 +106,8 @@ export function SessionView({ id, onSaved }: { id: string; onSaved?: (s: Session
       {engine && <p className="m-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{engine}</p>}
       <main className="py-3">
         {cur === 0 && <StartTab ctl={ctl} onGo={setTab} onToggleSkip={toggleSkip} />}
-        {cur === 1 && <ScanTab ctl={ctl} />}
-        {cur === 2 && <ReviewTab ctl={ctl} onGo={setTab} />}
-        {cur === 3 && <ResultsTab ctl={ctl} onGo={setTab} />}
+        {cur === 1 && <ScanTab ctl={ctl} onGo={setTab} />}
+        {cur === 2 && <ResultsTab ctl={ctl} onGo={setTab} />}
       </main>
       <Toaster />
     </div>

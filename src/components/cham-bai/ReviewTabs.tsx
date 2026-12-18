@@ -34,7 +34,7 @@ function idSel(s: Session, x: SheetRec): Record<string, string> {
   return sl;
 }
 
-function IdReviewer({ ctl, first, onClose, onDone }: { ctl: Ctl; first: SheetRec; onClose: () => void; onDone?: () => void }) {
+export function IdReviewer({ ctl, first, onClose, onDone }: { ctl: Ctl; first: SheetRec; onClose: () => void; onDone?: () => void }) {
   const s = ctl.s!;
   const [sh, setSh] = useState(first);
   const [sel, setSel] = useState<Record<string, string>>(() => idSel(s, first));
@@ -134,7 +134,7 @@ function qFields(it: QItem) {
   return { sel, voidQ, p3: answerFromGroups(it.key, sel) };
 }
 
-function QReviewer({ ctl, onlyPending, start, onClose }: { ctl: Ctl; onlyPending: boolean; start: QItem; onClose: () => void }) {
+export function QReviewer({ ctl, onlyPending, start, onClose }: { ctl: Ctl; onlyPending: boolean; start: QItem; onClose: () => void }) {
   const s = ctl.s!;
   const [cur, setCur] = useState({ sheet: start.sh.id, key: start.key });
   const [sel, setSel] = useState<Record<string, string>>(() => qFields(start).sel);
@@ -261,12 +261,13 @@ export function ReviewTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => voi
   if (!s.sheets.some((x) => !x.dropped)) return <Empty text="Chưa có phiếu nào." />;
   return (
     <div className="space-y-3">
+      {total > 0 && <p className="px-1 text-sm text-slate-600">Soát xong {total} chỗ cần xem là có bảng điểm.</p>}
       {total > 0 ? (
         <Btn tone="primary" className="w-full py-3 text-base" onClick={startAll}><Play size={18} />Soát lần lượt {total} chỗ cần xem</Btn>
       ) : (
         <div className="space-y-3">
           <Empty text={"Không còn gì cần xem."} />
-          <Btn tone="primary" className="w-full py-3 text-base" onClick={() => onGo(3)}>Xem kết quả →</Btn>
+          <Btn tone="primary" className="w-full py-3 text-base" onClick={() => onGo(2)}>Xem kết quả →</Btn>
         </div>
       )}
 
