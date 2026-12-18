@@ -1,6 +1,6 @@
 "use client";
 // Nhập đáp án thủ công (không cần file): chạm chọn A/B/C/D, Đ/S, gõ số cho phần III. Sửa lại được đáp án đã nạp.
-// Chỉ gắn vào trang khi mở (KeysTab render có điều kiện) nên mỗi lần mở là một bản nháp mới.
+// Chỉ gắn vào trang khi mở (StartTab render có điều kiện) nên mỗi lần mở là một bản nháp mới.
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type KeyMap, keyCount, newKey, normMade } from "@/lib/omr/keys";

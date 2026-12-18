@@ -1,13 +1,17 @@
 "use client";
-// ⑤ Điểm: bảng điểm, thống kê, xuất Excel 6 trang + ảnh đã chấm (như results_tab.dart).
-import { Download, FileSpreadsheet, Images, Loader2 } from "lucide-react";
+// ④ Kết quả: bảng điểm, tra bài (phúc khảo), thống kê, xuất Excel 6 trang + ảnh đã chấm (như results_tab.dart).
+import { Download, FileSpreadsheet, Images, Loader2, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Ctl } from "@/lib/omr/controller";
 import { omr } from "@/lib/omr/engine";
 import { buildResultXlsx, gradedImageName, gradedSpec, questionColumns, sortedActive, statsOf } from "@/lib/omr/export";
 import { getImage } from "@/lib/omr/store";
 import { type Session, type SheetRec, idQueue, qQueue, readyToGrade, sbdShown, studentName } from "@/lib/omr/session";
+import { lotTemplate } from "./StartTab";
 import { Badge, Btn, Card, Modal, downloadBytes, toast } from "./ui";
+
+/** Bỏ dấu, chữ thường: tra tên không cần gõ dấu. */
+const fold = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 // Tên file không dấu: một số trình duyệt đổi tên file có dấu thành "download".
 const safeName = (s: string) =>
@@ -20,9 +24,10 @@ async function gradedImage(s: Session, sh: SheetRec): Promise<Uint8Array | null>
   return omr().annotate(new Uint8Array(await b.arrayBuffer()), gradedSpec(s, sh));
 }
 
-export function ResultsTab({ ctl }: { ctl: Ctl }) {
+export function ResultsTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => void }) {
   const s = ctl.s!;
   const [busy, setBusy] = useState<string | null>(null);
+  const [q, setQ] = useState("");
   const [show, setShow] = useState<SheetRec | null>(null);
   const noKeys = !Object.keys(s.keys).length;
   const nId = idQueue(s).length, nQ = qQueue(s).length;
@@ -31,16 +36,19 @@ export function ResultsTab({ ctl }: { ctl: Ctl }) {
     return (
       <Card title="Chưa chấm được">
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
-          {noKeys && <li>Chưa có đáp án (bước ①)</li>}
-          {!s.sheets.some((x) => !x.dropped && x.ok) && <li>Chưa có phiếu đọc được (bước ②)</li>}
-          {nId > 0 && <li>Còn {nId} phiếu cần soát {s.skip_sbd ? "mã đề" : "SBD / mã đề"} (bước ③)</li>}
-          {nQ > 0 && <li>Còn {nQ} câu cần soát (bước ④)</li>}
+          {noKeys && <li>Chưa có đáp án (bước ① Bắt đầu, thẻ Đáp án)</li>}
+          {!s.sheets.some((x) => !x.dropped && x.ok) && <li>Chưa có phiếu đọc được (bước ① Bắt đầu, thẻ Phiếu bài thi)</li>}
+          {nId + nQ > 0 && <li>Còn {nId + nQ} chỗ cần xem (bước ③)</li>}
         </ul>
+        {nId + nQ > 0 && <Btn tone="primary" className="mt-3 w-full" onClick={() => onGo(2)}>Sang Cần xem →</Btn>}
       </Card>
     );
   }
 
   const sheets = sortedActive(s);
+  const fq = fold(q.trim());
+  const shown = fq ? sheets.filter((sh) => fold(`${sh.sbd} ${studentName(s, sh.sbd) ?? ""} ${sh.made} ${sh.name}`).includes(fq)) : sheets;
+  const lot = lotTemplate(s);
   const st = statsOf(s);
   const qcols = questionColumns(s);
   const hard = qcols
@@ -95,7 +103,16 @@ export function ResultsTab({ ctl }: { ctl: Ctl }) {
         ))}
       </div>
 
-      <Card title="Bảng điểm">
+      <p className="px-1 text-xs text-slate-500">Mẫu phiếu của lô: <span className="font-medium text-slate-700">{lot.text}</span></p>
+
+      <Card title="Bảng điểm" right={<span className="text-xs text-slate-500">bấm 1 dòng để xem bài đã chấm</span>}>
+        <label className="mb-3 flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-2">
+          <Search size={16} className="text-slate-400" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tra bài (phúc khảo): gõ SBD hoặc tên học sinh"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+          {q && <button className="text-xs text-slate-500" onClick={() => setQ("")}>Xoá</button>}
+        </label>
+        {fq && <p className="mb-2 text-xs text-slate-500">{shown.length ? `Tìm thấy ${shown.length} bài` : "Không tìm thấy bài nào"}</p>}
         <div className="-mx-4 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -106,7 +123,7 @@ export function ResultsTab({ ctl }: { ctl: Ctl }) {
               </tr>
             </thead>
             <tbody>
-              {sheets.map((sh) => (
+              {shown.map((sh) => (
                 <tr key={sh.id} className="cursor-pointer border-b border-slate-100 hover:bg-emerald-50/50" onClick={() => setShow(sh)}>
                   <td className="px-4 py-2">
                     <div className={sbdShown(s, sh) ? "font-mono" : "max-w-[9rem] truncate text-xs sm:max-w-none"}>{sbdShown(s, sh) || sh.name}{Object.keys(sh.edits).length > 0 && <span className="ml-1 font-sans text-xs text-amber-600">✎{Object.keys(sh.edits).length}</span>}</div>

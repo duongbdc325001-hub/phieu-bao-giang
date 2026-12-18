@@ -14,6 +14,16 @@ const BASE = "/omr/";
  *  có ảnh chữ số SBD / mã đề nên đọc mã đề chắc hơn). Bài chấm cũ khoá mẫu cũ vẫn chấm tiếp được. */
 const ALIAS: Record<string, string> = { "PTN-40-8-6-GT": "BGD-QLCL-40-8-6" };
 const tplId = (id?: string | null) => (id ? ALIAS[id] ?? id : undefined);
+/** Các bộ toạ độ của CÙNG một phiếu (chỉ khác ô mốc dùng để nắn, ô tô trùng nhau) – như "họ mẫu" của TN19:
+ *  lô đã khoá mẫu này thì phiếu nắn không được vẫn thử các bộ còn lại, không coi là khác mẫu. */
+const FAMILIES = [["TNTL-40-8-6-M8", "A4-4MD-CO-PHACH"], ["PHU-THO-40-8-6", "PHU-THO-40-8-6-4G"]];
+export function tplFamily(id: string): string[] {
+  const i = ALIAS[id] ?? id;
+  const f = FAMILIES.find((x) => x.includes(i));
+  return f ? [i, ...f.filter((x) => x !== i)] : [i];
+}
+/** Tên hiển thị của mẫu (theo mã mẫu lõi trả về). */
+export const tplTitle = (id: string | null | undefined) => (id ? TEMPLATE_INFO.find((t) => t.id === (ALIAS[id] ?? id))?.name ?? id : "");
 // Mẫu phiếu tự nhận khi chấm (dùng chung bộ toạ độ với app máy tính TN19). Thêm mẫu: đặt file *_toado.json
 // (và ảnh *_ref.png nếu toạ độ có "digit_ref") vào public/omr/templates/ rồi thêm tên vào đây (và sw.js).
 export const TEMPLATES = [

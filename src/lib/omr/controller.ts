@@ -2,7 +2,7 @@
 // Bộ điều khiển 1 phiên chấm: giữ Session trong bộ nhớ, đọc ảnh nối tiếp bằng lõi C++, tự lưu IndexedDB.
 // Tương đương SessionController (lib/app_state.dart) của app điện thoại.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { idleReader, omrReader, readSide, readerCount } from "./engine";
+import { type ReadResult, idleReader, omrReader, readSide, readerCount, tplFamily, tplTitle } from "./engine";
 import type { Loaded } from "./sources";
 import { getSession, putImage, putSession } from "./store";
 import {
@@ -126,7 +126,7 @@ export function useSessionController(id: string, onSaved?: (s: Session) => Promi
         const job = queue.current.shift()!;
         inflight.current++;
         setReading(queue.current.length + inflight.current);
-        let r;
+        let r: ReadResult = { json: { ok: false }, warped: null };
         try {
           let src: Loaded;
           // tải trước các phiếu kế tiếp trong lúc chấm phiếu này (chỉ ảnh/PDF chọn từ máy; ảnh camera đã có sẵn)
@@ -136,12 +136,20 @@ export function useSessionController(id: string, onSaved?: (s: Session) => Promi
           const eng = omrReader(slot);
           const side = readSide();
           const read = (x: Loaded, tid: string | null) => "file" in x ? eng.readFile(x.file, side, tid) : eng.readRgba(x.img, side, tid);
-          // khoá mẫu (như app 1.6.1): đọc theo mẫu đã nhận ở phiếu đầu -> nhanh hơn, không nhận nhầm mẫu.
-          // Đọc lỗi khi đang khoá thì thử lại mọi mẫu (web không giữ ảnh gốc để "Đọc lại" sau).
+          // MỖI LÔ CHỈ 1 MẪU PHIẾU (như TN19): đọc theo mẫu đã khoá (tự nhận ở phiếu đầu, hoặc thầy cô chọn).
+          // Nắn không được thì thử các bộ toạ độ khác của CÙNG phiếu; vẫn không được -> báo "không khớp mẫu của lô",
+          // không tự đổi sang mẫu khác (phiếu lạ lọt vào lô sẽ vào Cần xem).
           const lock = ref.current ? tplLock(ref.current) : null;
-          const copy = lock ? ("file" in src ? { file: src.file.slice(0) } : { img: new ImageData(new Uint8ClampedArray(src.img.data), src.img.width, src.img.height) }) : null;
-          r = await read(src, lock);
-          if (copy && r.json.ok !== true) r = await read(copy, null);
+          const ids = lock ? tplFamily(lock) : [null];
+          const dup = (x: Loaded): Loaded => ("file" in x ? { file: x.file.slice(0) } : { img: new ImageData(new Uint8ClampedArray(x.img.data), x.img.width, x.img.height) });
+          let firstErr: string | null = null;
+          for (let k = 0; k < ids.length; k++) {
+            r = await read(k < ids.length - 1 ? dup(src) : src, ids[k]);
+            if (r.json.ok === true) break;
+            firstErr ??= r.json.error ?? null;
+          }
+          if (lock && r.json.ok !== true)
+            r = { json: { ok: false, error: `Không khớp mẫu phiếu của lô (${tplTitle(lock)}) – ${firstErr ?? "không đọc được"}` }, warped: null };
         } catch (e) {
           const m = (e as Error).message;
           r = { json: { ok: false, error: m.startsWith("Không mở") ? m : `Lõi chấm lỗi: ${m}` }, warped: null };

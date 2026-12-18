@@ -6,7 +6,7 @@ Chấm phiếu trắc nghiệm bằng camera điện thoại, ngay trong web. D�
 
 ## Dùng
 1. Menu **Chấm bài** → **Bài chấm mới**. Hoặc ở **Đảo đề**, tạo mã đề xong bấm **✅ Chấm bài này** để vào thẳng với đáp án sẵn.
-2. 5 bước giống app:
+2. 4 bước (xem "Giao diện 4 bước như TN19" bên dưới). Trước 12/2026 là 5 bước giống app:
    - ① Đáp án: **nhập tay** (chạm chọn A/B/C/D, Đ/S, gõ số phần III; sửa / chép sang mã khác), dán chữ / Excel / QR, danh sách lớp, thang điểm.
    - ② Chụp: camera tự chụp khi phiếu đứng yên, hoặc chọn ảnh có sẵn.
    - ③ Soát SBD / mã đề.
@@ -32,6 +32,17 @@ Chấm phiếu trắc nghiệm bằng camera điện thoại, ngay trong web. D�
 | `wasm/` | Mã nguồn C++ để build lại lõi (xem `wasm/README_WASM.md`) |
 | `test/` | 25 kiểm thử (port từ `core_test.dart` + nối đảo đề): `npm test` |
 | `supabase/migrations/` | (tuỳ chọn) bảng `cham_bai` để đồng bộ điểm |
+
+## Giao diện 4 bước như TN19 (12/2026)
+- ① **Bắt đầu**: THANG ĐIỂM ở trên cùng; 3 thẻ lớn **① ĐÁP ÁN** (File Excel, Nhập tay, Quét QR, Dán) – **② PHIẾU BÀI THI**
+  (Chụp bằng camera, Chọn ảnh / PDF; ghi "Mẫu phiếu của lô") – **③ DANH SÁCH LỚP** (tuỳ chọn); nút **CHẤM** to.
+  **Nâng cao** (thu gọn): mẫu phiếu của lô, mức soát, bỏ qua soát SBD, số câu / điểm cả phần, đáp án từ ảnh có QR.
+- ② **Phiếu**: danh sách phiếu đã thêm (xem ảnh, xoá, khôi phục).
+- ③ **Cần xem**: MỘT danh sách chung – phiếu lỗi / SBD / mã đề trước, câu bị gắn cờ sau; "Soát lần lượt" đi hết cả hai.
+- ④ **Kết quả**: bảng điểm có ô **Tra bài (phúc khảo)** – gõ SBD hoặc tên (không cần dấu), bấm dòng để xem bài đã chấm.
+- **Mỗi lô chỉ 1 mẫu phiếu**: khoá theo phiếu đầu (hoặc mẫu chọn ở Nâng cao). Phiếu nắn không được thì chỉ thử các bộ
+  toạ độ khác của CÙNG phiếu (8 ô mốc to ↔ A4 có phách; Phú Thọ 3 ↔ 4 ô góc); vẫn không được thì báo
+  "Không khớp mẫu phiếu của lô" ở Cần xem, không tự đổi sang mẫu khác. "Thử mọi mẫu" cho lô trộn nhiều loại phiếu.
 
 ## Dùng chung lõi với app máy tính TN19 (12/2026)
 - `wasm/omr_core.cpp` nay là lõi của **TN19** (bản máy tính, v56) + giữ nguyên phần riêng của web/điện thoại
