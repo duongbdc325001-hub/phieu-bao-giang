@@ -45,6 +45,10 @@ Chấm phiếu trắc nghiệm bằng camera điện thoại, ngay trong web. D�
   Mẫu nào có `digit_ref` thì web tải kèm ảnh `*_ref.png` (chữ số in sẵn của SBD / mã đề) để căn SBD, mã đề như TN19.
 - Mẫu cũ "Phiếu 40 câu Cục QLCL" (`phieu_40_8_6_gt`) gộp vào "Bộ GD&ĐT 40 câu" (cùng phiếu, đọc mã đề chắc hơn);
   bài chấm cũ khoá mẫu cũ vẫn chấm tiếp (tự đổi mã mẫu).
+- Camera mặc định **chấm xong phiếu mới chuyển** (biểu tượng ✓ xanh): chụp -> kiểm tra nhanh ảnh (~0,2 s, mờ / thiếu ô mốc
+  thì kêu 2 tiếng và tự chụp lại) -> chờ chấm xong -> hiện khung kết quả "SBD · Mã đề · điểm" (xanh: ổn, vàng: có chỗ cần
+  soát, đỏ: SBD / mã đề chưa rõ hoặc không có trong đáp án; xanh dương: phiếu vừa chấm rồi) và bíp theo kết quả,
+  rồi mới cho đặt phiếu tiếp. Bấm ⚡ để chụp nhanh, đọc ngầm như trước.
 - Máy từ 8 GB RAM đưa ảnh vào lõi như TN19 (ảnh > 3600 px thu về 3300 px); máy ít RAM / iPhone giữ 2600 px cho nhẹ.
 - Sửa lõi: sửa ở TN19 (`loi_cpp/src/omr_core.cpp`) rồi chép sang `wasm/omr_core.cpp`, giữ phần cuối file
   ("bổ sung cho app điện thoại") – xem `wasm/README_WASM.md`.
