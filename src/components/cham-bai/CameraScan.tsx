@@ -3,7 +3,7 @@
 // Dịch từ lib/ui/camera_screen.dart. Chế độ "qr" dùng để quét QR đáp án.
 import { Camera, Flashlight, FlashlightOff, ListChecks, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type DetectResult, omrLive, tplFamily } from "@/lib/omr/engine";
+import { type DetectResult, omrLive, tplFamily, tplKnown } from "@/lib/omr/engine";
 import { type Ctl, beep, classify } from "@/lib/omr/controller";
 import { gradeSheet, madeKey, maxScore, soatFlags, tplLock, type SheetRec } from "@/lib/omr/session";
 
@@ -290,7 +290,8 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
         busy = true;
         try {
           // lô đã khoá mẫu (từ phiếu đầu) -> lõi camera chỉ dò theo mẫu đó (và bộ toạ độ cùng phiếu): nhanh hơn nhiều
-          const lock = ctl.s ? tplLock(ctl.s) : null;
+          const lock0 = ctl.s ? tplLock(ctl.s) : null;
+          const lock = lock0 && tplKnown(lock0) ? lock0 : null;
           const want = lock ? tplFamily(lock).join(",") : "";
           if (want !== st.current.tpl) { await omrLive().only(want ? want.split(",") : []); st.current.tpl = want; }
           if (!alive) return;

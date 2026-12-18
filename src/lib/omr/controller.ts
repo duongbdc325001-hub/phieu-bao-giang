@@ -2,7 +2,7 @@
 // Bộ điều khiển 1 phiên chấm: giữ Session trong bộ nhớ, đọc ảnh nối tiếp bằng lõi C++, tự lưu IndexedDB.
 // Tương đương SessionController (lib/app_state.dart) của app điện thoại.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type ReadResult, idleReader, omrReader, readSide, readerCount, tplFamily, tplTitle } from "./engine";
+import { type ReadResult, idleReader, omrReader, readSide, readerCount, tplFamily, tplKnown, tplTitle } from "./engine";
 import type { Loaded } from "./sources";
 import { getSession, putImage, putSession } from "./store";
 import {
@@ -139,7 +139,8 @@ export function useSessionController(id: string, onSaved?: (s: Session) => Promi
           // MỖI LÔ CHỈ 1 MẪU PHIẾU (như TN19): đọc theo mẫu đã khoá (tự nhận ở phiếu đầu, hoặc thầy cô chọn).
           // Nắn không được thì thử các bộ toạ độ khác của CÙNG phiếu; vẫn không được -> báo "không khớp mẫu của lô",
           // không tự đổi sang mẫu khác (phiếu lạ lọt vào lô sẽ vào Cần xem).
-          const lock = ref.current ? tplLock(ref.current) : null;
+          const lock0 = ref.current ? tplLock(ref.current) : null;
+          const lock = lock0 && tplKnown(lock0) ? lock0 : null;     // mẫu đã bỏ khỏi danh sách -> tự nhận lại
           const ids = lock ? tplFamily(lock) : [null];
           const dup = (x: Loaded): Loaded => ("file" in x ? { file: x.file.slice(0) } : { img: new ImageData(new Uint8ClampedArray(x.img.data), x.img.width, x.img.height) });
           let firstErr: string | null = null;
