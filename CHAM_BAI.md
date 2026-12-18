@@ -13,7 +13,7 @@ Chấm phiếu trắc nghiệm bằng camera điện thoại, ngay trong web. D�
    - ④ Soát câu lỗi.
    - ⑤ Điểm: xuất Excel 6 trang và ảnh đã chấm.
 3. Mẫu phiếu tự nhận khi chấm (`public/omr/templates/`):
-   - **Phiếu 40 câu Cục QLCL** (40-8-6, có ô Giám thị 1, 2; `phieu_40_8_6_gt`): đọc được cả bản in màu hồng gốc
+   - **Phiếu 40 câu Cục QLCL** (40-8-6, có ô Giám thị 1, 2; nay dùng mẫu `phieu_bo_gddt_40cau` của TN19): đọc được cả bản in màu hồng gốc
      (`print/phieu_40_8_6_cuc_qlcl.pdf`) lẫn bản photo đen trắng. Toạ độ đo từ phiếu quét thật, khớp PDF gốc (lệch < 1,6pt).
    - **Phiếu Toán 12-4-6 thi THPT không phách** (`phieu_toan_12_4_6`, `print/phieu_toan_12_4_6.pdf`): SBD 3 số, mã đề 3 số.
      Mã đề 3 số trên phiếu tự khớp với đáp án dù đáp án ghi 101 hay 0101.
@@ -32,6 +32,26 @@ Chấm phiếu trắc nghiệm bằng camera điện thoại, ngay trong web. D�
 | `wasm/` | Mã nguồn C++ để build lại lõi (xem `wasm/README_WASM.md`) |
 | `test/` | 25 kiểm thử (port từ `core_test.dart` + nối đảo đề): `npm test` |
 | `supabase/migrations/` | (tuỳ chọn) bảng `cham_bai` để đồng bộ điểm |
+
+## Dùng chung lõi với app máy tính TN19 (12/2026)
+- `wasm/omr_core.cpp` nay là lõi của **TN19** (bản máy tính, v56) + giữ nguyên phần riêng của web/điện thoại
+  (dò phiếu trên camera `omr_detect`, đo độ nét, QR đáp án, vẽ ảnh đã chấm). Cùng ảnh -> web và TN19 cho kết quả
+  **giống nhau**: đối chiếu 179 phiếu thật (9 lô, 6 loại phiếu) giống từng câu, SBD, mã đề, cờ lỗi (178/179;
+  phiếu còn lại là phiếu chụp sai mẫu, cả hai đều không đọc được SBD/mã đề).
+- Có các sửa của TN19: bớt báo nét lạ / tô 2 ô oan (vết tẩy, viền ô), bớt báo "mã đề tô nhạt" ở mẫu tự tạo,
+  vết bẩn mờ coi là trống, Phần III ô tẩy chưa sạch, dò 3 ô góc khi mất 1 góc, ảnh điện thoại quá lớn tự thu nhỏ.
+- **Mẫu phiếu dùng chung với TN19** (16 mẫu, `public/omr/templates/`): thêm Phú Thọ 20-2-2, 28-2-4, 40-8-6 (3 và 4 ô góc),
+  KTCK Phú Thọ 28-2-2, HSG Phú Thọ 50-10-12, A4 4 mã đề có phách, 40-8-6 8 ô mốc to, Bộ GD&ĐT 40 câu, 40 câu TN Team.
+  Mẫu nào có `digit_ref` thì web tải kèm ảnh `*_ref.png` (chữ số in sẵn của SBD / mã đề) để căn SBD, mã đề như TN19.
+- Mẫu cũ "Phiếu 40 câu Cục QLCL" (`phieu_40_8_6_gt`) gộp vào "Bộ GD&ĐT 40 câu" (cùng phiếu, đọc mã đề chắc hơn);
+  bài chấm cũ khoá mẫu cũ vẫn chấm tiếp (tự đổi mã mẫu).
+- Camera mặc định **chấm xong phiếu mới chuyển** (biểu tượng ✓ xanh): chụp -> kiểm tra nhanh ảnh (~0,2 s, mờ / thiếu ô mốc
+  thì kêu 2 tiếng và tự chụp lại) -> chờ chấm xong -> hiện khung kết quả "SBD · Mã đề · điểm" (xanh: ổn, vàng: có chỗ cần
+  soát, đỏ: SBD / mã đề chưa rõ hoặc không có trong đáp án; xanh dương: phiếu vừa chấm rồi) và bíp theo kết quả,
+  rồi mới cho đặt phiếu tiếp. Bấm ⚡ để chụp nhanh, đọc ngầm như trước.
+- Máy từ 8 GB RAM đưa ảnh vào lõi như TN19 (ảnh > 3600 px thu về 3300 px); máy ít RAM / iPhone giữ 2600 px cho nhẹ.
+- Sửa lõi: sửa ở TN19 (`loi_cpp/src/omr_core.cpp`) rồi chép sang `wasm/omr_core.cpp`, giữ phần cuối file
+  ("bổ sung cho app điện thoại") – xem `wasm/README_WASM.md`.
 
 ## Theo app v1.7.2
 - Lõi C++ 1.7.2 (đã gắn phần tăng tốc, kết quả trùng khít lõi app trên 61 ảnh): tìm ô mốc bị máy scan làm rỗ hạt,

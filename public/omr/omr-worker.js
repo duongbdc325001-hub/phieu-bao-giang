@@ -37,10 +37,11 @@ function takeBytes(pp, pl) {
 async function init(msg) {
   M = await createOmr({ wasmBinary: msg.wasm, locateFile: (f) => msg.base + f });
   const names = [];
-  for (const { id: t, json: js } of msg.templates) {
+  for (const { id: t, json: js, ref } of msg.templates) {
     const p = cstr(js);
-    const n = M._omr_add_template(p, 0, 0);
-    M._free(p);
+    const r = ref ? copyIn(new Uint8Array(ref)) : 0;
+    const n = M._omr_add_template(p, r, ref ? ref.byteLength : 0);
+    M._free(p); if (r) M._free(r);
     if (n < 0) throw new Error("Không nạp được mẫu " + t);
     const m = /"name"\s*:\s*"([^"]+)"/.exec(js);
     names.push(m ? m[1] : t);

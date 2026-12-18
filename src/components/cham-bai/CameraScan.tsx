@@ -5,7 +5,7 @@ import { Camera, Flashlight, FlashlightOff, ListChecks, Volume2, VolumeX, X, Zap
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type DetectResult, omrLive } from "@/lib/omr/engine";
 import { type Ctl, beep, classify } from "@/lib/omr/controller";
-import { soatFlags, type SheetRec } from "@/lib/omr/session";
+import { gradeSheet, madeKey, maxScore, soatFlags, type SheetRec } from "@/lib/omr/session";
 
 type Pt = [number, number];
 const move = (a: Pt[], b: Pt[]) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
@@ -147,23 +147,65 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
   const [results, setResults] = useState<SheetRec[]>([]);
   const [steady, setSteady] = useState(0); // 0..1: giữ yên được bao lâu
   const [skipped, setSkipped] = useState(0);
-  // "Kiểm tra ảnh rồi mới chuyển phiếu" (thay cho "đọc xong mới chuyển" của app 1.7.1 – đọc hết phiếu trên điện thoại yếu
-  // mất vài giây): chụp xong kiểm tra nhanh độ nét + ô mốc (~0,2 s), đạt thì bíp, phần đọc đáp án chạy ngầm;
-  // không đạt thì kêu 2 tiếng trầm, bỏ ảnh, tự chụp lại (3 lần liền không đạt thì giữ ảnh, thôi tự chụp)
+  // "Chấm xong mới chuyển phiếu" (mặc định): chụp xong kiểm tra nhanh độ nét + ô mốc (~0,2 s) – không đạt thì kêu
+  // 2 tiếng trầm, bỏ ảnh, tự chụp lại (3 lần liền không đạt thì giữ ảnh, thôi tự chụp); đạt thì chờ chấm xong phiếu,
+  // hiện SBD, mã đề, điểm rồi mới bíp cho đặt phiếu tiếp. Tắt (⚡): chụp nhanh, bíp ngay, đọc ngầm.
   const [waitRead, setWaitRead] = useState(() => { try { return localStorage.getItem("cham-bai:waitRead") !== "0"; } catch { return true; } });
   const [waiting, setWaiting] = useState(false);
   const [retry, setRetry] = useState<string | null>(null);   // lý do phải chụp lại tờ vừa rồi
+  const [done, setDone] = useState<{ c: string; text: string; sub: string } | null>(null);   // kết quả phiếu vừa chấm
   const st = useRef({
     hist: [] as Pt[][], missing: 0, locked: false, capturing: false, auto: true, mine: new Set<number>(), sound: true,
     lockQuad: null as Pt[] | null, last: null as SheetRec | null,
     lockId: -1, retried: false, missSince: 0,   // phiếu gây khoá, đã tự chụp lại 1 lần chưa, mất dấu phiếu từ lúc nào
-    waitRead: true, waitId: -1, fails: 0,        // ảnh đang kiểm tra, số lần liền không đạt cùng 1 tờ
+    waitRead: true, waitId: -1, fails: 0,        // ảnh đang chờ, số lần liền không đạt cùng 1 tờ
+    qcOk: false, readSh: null as SheetRec | null, // ảnh đang chờ đã qua kiểm tra nhanh / đã chấm xong
   });
   useEffect(() => { st.current.auto = auto; st.current.sound = sound; st.current.waitRead = waitRead; }, [auto, sound, waitRead]);
+
+  const onCheckRef = useRef<(sh: SheetRec, why: string | null) => void>(() => {});
+  /** Chấm xong ảnh đang chờ (chế độ chấm xong mới chuyển): báo kết quả, bíp theo kết quả. */
+  const finish = useCallback((sh: SheetRec, dup: boolean) => {
+    const s = st.current;
+    if (!dup && !sh.ok) { onCheckRef.current(sh, (sh.error ?? "Không đọc được phiếu").split("(")[0].trim()); return; }
+    s.waitId = -1; s.qcOk = false; s.readSh = null; setWaiting(false);
+    if (dup) {
+      if (s.sound) beep("good"); else navigator.vibrate?.(60);
+      setDone({ c: "dup", text: "Phiếu này vừa chấm rồi", sub: "Lấy phiếu ra, đặt phiếu tiếp theo" });
+      return;
+    }
+    s.fails = 0; setRetry(null);
+    const c = ctl.s ? classify(ctl.s, sh) : "good";
+    if (s.sound) beep(c); else navigator.vibrate?.(c === "good" ? 60 : [60, 60, 60]);
+    let score = "";
+    try {
+      if (ctl.s && Object.keys(ctl.s.keys).length && madeKey(ctl.s, sh.made) !== undefined) {
+        const g = gradeSheet(ctl.s, sh);
+        score = ` · ${g.tong.toLocaleString("vi-VN")}/${maxScore(ctl.s, sh.made).toLocaleString("vi-VN")} điểm`;
+      }
+    } catch { /* chưa đủ đáp án */ }
+    const nf = ctl.s ? soatFlags(ctl.s, sh).length : 0;
+    setDone({
+      c, text: `SBD ${sh.sbd} · Mã ${sh.made}${score}`,
+      sub: c === "good" ? "Lấy phiếu ra, đặt phiếu tiếp theo"
+        : c === "warn" ? `${nf} chỗ cần xem lại (soát sau) – đặt phiếu tiếp theo`
+          : "SBD / mã đề chưa rõ hoặc không có trong đáp án – soát sau, hoặc chụp lại",
+    });
+  }, [ctl]);
 
   useEffect(() => ctl.onRead((sh) => {
     const s = st.current;
     if (!s.mine.has(sh.id)) return;
+    const waited = sh.id === s.waitId;
+    // chụp lại đúng phiếu vừa chụp (cùng SBD, mã đề, đáp án) -> bỏ, không tính trùng
+    const prev0 = s.last;
+    const dup = !!(prev0 && prev0.ok && sh.ok && prev0.sbd === sh.sbd && prev0.made === sh.made && sameSheet(prev0.answers, sh.answers));
+    if (waited) {
+      if (dup) { ctl.remove(sh); setCount((c) => c - 1); setSkipped((n) => n + 1); finish(sh, true); return; }
+      if (sh.ok) { s.last = sh; setResults((l) => [sh, ...l.filter((x) => x !== sh)].slice(0, 4)); }
+      if (s.qcOk) finish(sh, false); else s.readSh = sh;   // chờ kiểm tra nhanh xong
+      return;
+    }
     if (!sh.ok && sh.id === s.lockId && s.locked && !s.retried && s.fails < 3) {
       // ảnh vừa chụp không đọc được mà phiếu vẫn trong khung -> tự chụp lại 1 lần
       s.retried = true; s.locked = false; setLocked(false); s.hist = [];
@@ -178,18 +220,18 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
     }
     if (sh.ok) s.last = sh;
     setResults((l) => [sh, ...l.filter((x) => x !== sh)].slice(0, 4));
-  }), [ctl]);
+  }), [ctl, finish]);
 
   /** Kết quả kiểm tra nhanh ảnh sh. */
   const onCheck = useCallback((sh: SheetRec, why: string | null) => {
     const s = st.current;
     if (s.waitId !== sh.id) return;
-    s.waitId = -1; setWaiting(false);
-    if (!why) {
-      s.fails = 0; setRetry(null);
-      if (s.sound) beep("good"); else navigator.vibrate?.(60);
+    if (!why) {                                       // ảnh đạt -> chờ chấm xong
+      s.qcOk = true;
+      if (s.readSh) finish(s.readSh, false);
       return;
     }
+    s.waitId = -1; s.qcOk = false; s.readSh = null; setWaiting(false);
     if (s.sound) beep("error"); else navigator.vibrate?.([150, 80, 150]);
     s.fails++;
     if (s.fails < 3) {
@@ -199,7 +241,8 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
     } else {
       setRetry(`${why} (đã thử 3 lần). Kiểm tra phiếu, bỏ phiếu ra rồi đưa lại`);   // giữ ảnh để máy vẫn thử đọc
     }
-  }, [ctl]);
+  }, [ctl, finish]);
+  useEffect(() => { onCheckRef.current = onCheck; }, [onCheck]);
 
   const capture = useCallback(() => {
     const v = video.current;
@@ -211,13 +254,15 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
     const wait = st.current.waitRead;
     const qcImg = wait ? shrink(big.current, QC_SIDE, (mid.current ??= document.createElement("canvas"))) : null;
     if (!wait) { if (st.current.sound) beep("good"); else navigator.vibrate?.(60); }
-    setRetry(null);
+    setRetry(null); setDone(null);
     const t = new Date();
     const two = (x: number) => `${x}`.padStart(2, "0");
     const name = `Anh_${two(t.getHours())}${two(t.getMinutes())}${two(t.getSeconds())}_${t.getMilliseconds()}.jpg`;
     const sh = ctl.addFrame(name, img);
     if (qcImg) {
-      st.current.waitId = sh.id; setWaiting(true);
+      st.current.waitId = sh.id; st.current.qcOk = false; st.current.readSh = null; setWaiting(true);
+      // an toàn: máy quá chậm / lõi lỗi không trả kết quả -> sau 40 giây thôi chờ, cho chụp tiếp
+      setTimeout(() => { if (st.current.waitId === sh.id) { st.current.waitId = -1; st.current.qcOk = false; setWaiting(false); } }, 40_000);
       omrLive().detect(qcImg, QC_SIDE).then((r) => onCheck(sh, qcFail(r)), () => onCheck(sh, null));
     }
     st.current.mine.add(sh.id);
@@ -286,10 +331,10 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
 
   const failHard = retry !== null && locked;          // 3 lần lỗi: thôi tự chụp
   const hint = capturing ? "Đang chụp…"
-    : waiting ? "Đang kiểm tra ảnh… giữ nguyên"
+    : waiting ? "Đang chấm phiếu… giữ nguyên"
     : failHard ? `✗ ${retry}`
     : retry !== null ? `✗ ${retry} – CHỤP LẠI phiếu này`
-    : locked ? (waitRead ? "Ảnh đạt ✓  Lấy phiếu ra, đặt phiếu tiếp theo" : "Đã chụp ✓  Lấy phiếu ra, đặt phiếu tiếp theo")
+    : locked ? (waitRead ? (done ? done.sub : "Lấy phiếu ra, đặt phiếu tiếp theo") : "Đã chụp ✓  Lấy phiếu ra, đặt phiếu tiếp theo")
     : !corners ? "Đưa cả phiếu vào khung, thấy đủ 4 ô vuông đen ở góc"
     : area(corners) <= 0.18 ? "Đưa camera lại gần hơn"
     : auto ? "Giữ yên máy…" : "Đã thấy phiếu – bấm nút chụp";
@@ -306,8 +351,8 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
         <button onClick={() => setSound(!sound)} className="rounded-full p-2 hover:bg-white/10" aria-label="Âm báo">{sound ? <Volume2 /> : <VolumeX />}</button>
         <button
           onClick={() => { const v = !waitRead; setWaitRead(v); try { localStorage.setItem("cham-bai:waitRead", v ? "1" : "0"); } catch { /* bỏ qua */ } }}
-          className="rounded-full p-2 hover:bg-white/10" aria-label={waitRead ? "Đang bật: kiểm tra ảnh rồi mới chuyển phiếu" : "Đang tắt: chụp nhanh, đọc sau"}
-          title={waitRead ? "Đang bật: kiểm tra ảnh rồi mới chuyển phiếu" : "Đang tắt: chụp nhanh, đọc sau"}>
+          className="rounded-full p-2 hover:bg-white/10" aria-label={waitRead ? "Đang bật: chấm xong mới chuyển phiếu" : "Đang tắt: chụp nhanh, đọc sau"}
+          title={waitRead ? "Đang bật: chấm xong mới chuyển phiếu" : "Đang tắt: chụp nhanh, đọc sau"}>
           {waitRead ? <ListChecks className="text-lime-300" /> : <Zap />}
         </button>
         <label className="flex items-center gap-2 px-2 text-sm text-white/80">
@@ -337,6 +382,11 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
         )}
       </div>
 
+      {waitRead && done && !waiting && (
+        <div className={`mx-3 mt-2 rounded-xl px-4 py-2 text-center ${done.c === "good" ? "bg-emerald-600" : done.c === "warn" ? "bg-amber-500" : done.c === "dup" ? "bg-sky-600" : "bg-red-600"}`}>
+          <div className="text-lg font-bold leading-tight">{done.c === "good" ? "✓ " : done.c === "dup" ? "" : "⚠ "}{done.text}</div>
+        </div>
+      )}
       <div className="mx-auto mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-white/20">
         <div className="h-full rounded-full bg-emerald-400 transition-all duration-150" style={{ width: `${(locked ? 1 : steady) * 100}%` }} />
       </div>

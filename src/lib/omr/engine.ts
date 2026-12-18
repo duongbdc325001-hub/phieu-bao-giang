@@ -10,15 +10,48 @@ export interface DetectResult {
 }
 
 const BASE = "/omr/";
-// Mẫu phiếu tự nhận khi chấm. Thêm mẫu: đặt file *_toado.json vào public/omr/templates/ rồi thêm tên vào đây (và sw.js).
-export const TEMPLATES = ["phieu_32_6_12_v2", "phieu_40_8_6", "phieu_40_8_6_gt", "phieu_toan_12_4_6", "phieu_50_10_12", "phieu_qm_2025"];
+/** Mã mẫu cũ đã gộp: phiếu Cục QLCL có ô giám thị nay dùng bộ toạ độ "Bộ GD&ĐT 40 câu" của TN19 (cùng phiếu,
+ *  có ảnh chữ số SBD / mã đề nên đọc mã đề chắc hơn). Bài chấm cũ khoá mẫu cũ vẫn chấm tiếp được. */
+const ALIAS: Record<string, string> = { "PTN-40-8-6-GT": "BGD-QLCL-40-8-6" };
+const tplId = (id?: string | null) => (id ? ALIAS[id] ?? id : undefined);
+// Mẫu phiếu tự nhận khi chấm (dùng chung bộ toạ độ với app máy tính TN19). Thêm mẫu: đặt file *_toado.json
+// (và ảnh *_ref.png nếu toạ độ có "digit_ref") vào public/omr/templates/ rồi thêm tên vào đây (và sw.js).
+export const TEMPLATES = [
+  "phieu_32_6_12_v2",
+  "phieu_40_8_6_m8",
+  "phieu_40_8_6",
+  "phieu_50_10_12",
+  "phieu_a4_4md_co_phach",
+  "phieu_bo_gddt_40cau",
+  "phieu_hsg_phu_tho_50_10_12",
+  "phieu_ktck_phu_tho_8sbd",
+  "phieu_ktck_phu_tho",
+  "phieu_phu_tho_20_2_2",
+  "phieu_phu_tho_28_2_4",
+  "phieu_phu_tho_40_8_6_4goc",
+  "phieu_phu_tho_40_8_6",
+  "phieu_qm_2025",
+  "phieu_tn_40_6sbd",
+  "phieu_toan_12_4_6",
+];
 /** Mã mẫu (trường "template" trong *_toado.json, lõi trả về ở template_id) và tên hiển thị – dùng cho ô "Mẫu phiếu". */
 export const TEMPLATE_INFO: { id: string; name: string }[] = [
-  { id: "PTN-40-8-6-GT", name: "Phiếu 40 câu Cục QLCL (40-8-6, có ô giám thị)" },
-  { id: "THPT-TOAN-12-4-6", name: "Phiếu Toán 12-4-6 (không phách)" },
-  { id: "TT-PHIEU-50-10-12", name: "Phiếu 50-10-12" },
-  { id: "TNTL-40-8-6", name: "Phiếu TNTL 40-8-6" },
-  { id: "TNTL-32-6-12-v2", name: "Phiếu TNTL 32-6-12 v2" },
+  { id: "THPT-TOAN-12-4-6", name: "12-4-6 · Toán (thi THPT, không phách)" },
+  { id: "PHU-THO-20-2-2", name: "20-2-2 · Phú Thọ (SBD 8 số, mã đề 4 số)" },
+  { id: "KTCK-PHU-THO", name: "28-2-2 · KTCK-Phu Tho (SBD 6 số, mã đề 3 số)" },
+  { id: "KTCK-PHU-THO-8SBD", name: "28-2-2 · KTCK-Phu Tho (SBD 8 số, mã đề 4 số)" },
+  { id: "PHU-THO-28-2-4", name: "28-2-4 · Phú Thọ (SBD 8 số, mã đề 4 số)" },
+  { id: "TNTL-32-6-12-v2", name: "32-6-12 · Phiếu v2" },
+  { id: "TN-FORM40-6SBD", name: "40-0-0 · 40 câu TN Team (chỉ Phần I, SBD 6 số, mã đề 3 số)" },
+  { id: "TNTL-40-8-6-M8", name: "40-8-6 · 8 ô mốc to" },
+  { id: "TNTL-40-8-6", name: "40-8-6 · Cấu trúc Bộ, đen trắng" },
+  { id: "A4-4MD-CO-PHACH", name: "40-8-6 · A4 4 mã đề có phách (SBD 8 số, mã đề 4 số)" },
+  { id: "BGD-QLCL-40-8-6", name: "40-8-6 · Bộ GD&ĐT 40 câu" },
+  { id: "PHU-THO-40-8-6", name: "40-8-6 · Phú Thọ (SBD 8 số, mã đề 4 số) – 3 ô góc" },
+  { id: "PHU-THO-40-8-6-4G", name: "40-8-6 · Phú Thọ – 4 ô góc (SBD 8 số, mã đề 4 số)" },
+  { id: "QM-2025-A4", name: "40-8-6 · QM 2025 – A4 (SBD 6 số, mã đề 3 số)" },
+  { id: "TT-PHIEU-50-10-12", name: "50-10-12 · 50-10-12 (50 câu – 10 Đ/S – 12 trả lời ngắn)" },
+  { id: "HSG-PHU-THO-50-10-12", name: "50-10-12 · HSG Phú Thọ 2026 (SBD 8 số, mã đề 4 số)" },
 ];
 
 /** Trình duyệt có WebAssembly SIMD (Chrome 91+, Safari 16.4+) -> dùng lõi omr-simd.wasm (nhanh ~2 lần), không thì omr.wasm. */
@@ -59,6 +92,11 @@ class OmrEngine {
         get("omr.js", "text"), get("omr-worker.js", "text"), get(WASM, "buf"),
         ...TEMPLATES.map((t) => get(`templates/${t}_toado.json`, "text")),
       ]);
+      // ảnh chữ số in sẵn của SBD / mã đề (toạ độ có "digit_ref"): giúp căn chỉnh SBD, mã đề như app máy tính
+      const refs = await Promise.all(tpls.map((js) => {
+        const f = /"digit_ref"\s*:\s*\{[^}]*"file"\s*:\s*"([^"]+)"/.exec(js)?.[1];
+        return f ? get(`templates/${f}`, "buf") : Promise.resolve(null);
+      }));
       const url = URL.createObjectURL(new Blob([glue, "\n;\n", worker], { type: "text/javascript" }));
       this.w = new Worker(url);
       this.w.onmessage = (e) => {
@@ -74,8 +112,8 @@ class OmrEngine {
       };
       return this.call<{ version: number; templates: string[] }>("init", {
         base: new URL(BASE, location.href).href, wasm,
-        templates: TEMPLATES.map((t, i) => ({ id: t, json: tpls[i] })),
-      }, [wasm as ArrayBuffer]);
+        templates: TEMPLATES.map((t, i) => ({ id: t, json: tpls[i], ref: refs[i] })),
+      }, [wasm as ArrayBuffer, ...refs.filter((r): r is ArrayBuffer => !!r)]);
     })();
     this.initP.catch(() => { this.initP = null; }); // lỗi mạng: lần sau thử lại
     return this.initP;
@@ -93,14 +131,14 @@ class OmrEngine {
   /** Chấm file ảnh (JPG/PNG, tự xoay theo EXIF). templateId: chỉ đọc theo mẫu này (khoá mẫu). */
   async readFile(bytes: ArrayBuffer, maxSide = 2600, templateId?: string | null): Promise<ReadResult> {
     await this.init();
-    return this.call("read", { file: bytes, maxSide, templateId: templateId || undefined }, [bytes]);
+    return this.call("read", { file: bytes, maxSide, templateId: tplId(templateId) }, [bytes]);
   }
 
   /** Chấm khung hình RGBA lấy từ canvas. */
   async readRgba(img: ImageData, maxSide = 2600, templateId?: string | null): Promise<ReadResult> {
     await this.init();
     const buf = img.data.buffer as ArrayBuffer;
-    return this.call("read", { rgba: buf, w: img.width, h: img.height, maxSide, templateId: templateId || undefined }, [buf]);
+    return this.call("read", { rgba: buf, w: img.width, h: img.height, maxSide, templateId: tplId(templateId) }, [buf]);
   }
 
   async detect(img: ImageData, maxSide = 900): Promise<DetectResult> {
@@ -142,6 +180,13 @@ export function readerCount(): number {
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const cpu = navigator.hardwareConcurrency || 1;
   return mem != null && mem >= 8 && cpu >= 6 ? 2 : 1;
+}
+/** Cạnh dài tối đa của ảnh đưa vào lõi. Máy từ 8 GB RAM: 0 = để lõi tự thu nhỏ như app máy tính TN19 (ảnh > 3600 px
+ *  về 3300 px) -> kết quả trùng TN19. Máy ít RAM, iPhone/Safari (không báo RAM): 2600 px như cũ cho nhẹ bộ nhớ. */
+export function readSide(): number {
+  if (typeof navigator === "undefined") return 2600;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return mem != null && mem >= 8 ? 0 : 2600;
 }
 const extra: OmrEngine[] = [];
 const idleT: (ReturnType<typeof setTimeout> | undefined)[] = [];
