@@ -157,6 +157,13 @@ class OmrEngine {
     return this.call("detect", { rgba: buf, w: img.width, h: img.height, maxSide }, [buf]);
   }
 
+  /** Chỉ dùng các mẫu có mã trong ids (rỗng = tất cả). Dùng cho lõi camera omrLive() khi lô đã khoá mẫu. */
+  async only(ids: string[]): Promise<number> {
+    await this.init();
+    // lõi cũ còn trong cache chưa có lệnh "only" -> bỏ qua, dò theo mọi mẫu như trước
+    return this.call<number>("only", { ids: ids.map((i) => ALIAS[i] ?? i) }).catch(() => 0);
+  }
+
   async annotate(jpg: Uint8Array, spec: string): Promise<Uint8Array | null> {
     await this.init();
     const copy = jpg.slice();

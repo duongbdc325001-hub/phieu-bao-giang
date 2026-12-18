@@ -7,6 +7,8 @@ if (typeof createOmr === "undefined") self.importScripts("./omr.js");
 let M = null;
 let ready = null;
 let info = null;
+let all = [];      // mọi mẫu đã nạp: {tid, json, ref} – để nạp lại khi đổi bộ mẫu dùng (only)
+let cur = "*";     // bộ mẫu đang nạp trong lõi ("*" = tất cả)
 
 function cstr(s) {
   const n = M.lengthBytesUTF8(s) + 1;
@@ -34,20 +36,42 @@ function takeBytes(pp, pl) {
 }
 
 /** wasm: ArrayBuffer của omr.wasm ; templates: [{id, json}] nội dung *_toado.json */
+function addTpl(t) {
+  const p = cstr(t.json);
+  const r = t.ref ? copyIn(t.ref) : 0;
+  const n = M._omr_add_template(p, r, t.ref ? t.ref.length : 0);
+  M._free(p); if (r) M._free(r);
+  if (n < 0) throw new Error("Không nạp được mẫu " + t.file);
+}
+
 async function init(msg) {
   M = await createOmr({ wasmBinary: msg.wasm, locateFile: (f) => msg.base + f });
   const names = [];
-  for (const { id: t, json: js, ref } of msg.templates) {
-    const p = cstr(js);
-    const r = ref ? copyIn(new Uint8Array(ref)) : 0;
-    const n = M._omr_add_template(p, r, ref ? ref.byteLength : 0);
-    M._free(p); if (r) M._free(r);
-    if (n < 0) throw new Error("Không nạp được mẫu " + t);
-    const m = /"name"\s*:\s*"([^"]+)"/.exec(js);
-    names.push(m ? m[1] : t);
+  for (const { id: file, json, ref } of msg.templates) {
+    const tid = (/"template"\s*:\s*"([^"]+)"/.exec(json) || [])[1] || file;
+    const t = { file, tid, json, ref: ref ? new Uint8Array(ref) : null };
+    addTpl(t);
+    all.push(t);
+    const m = /"name"\s*:\s*"([^"]+)"/.exec(json);
+    names.push(m ? m[1] : file);
   }
   info = { version: M._omr_version(), templates: names };
   return info;
+}
+
+/** Chỉ giữ trong lõi các mẫu có mã trong ids (lô đã khoá mẫu: camera dò nhanh hơn, không nhận nhầm mẫu khác).
+ *  ids rỗng / không mẫu nào khớp -> nạp lại tất cả. Trả số mẫu đang dùng. */
+function only(msg) {
+  const ids = msg.ids || [];
+  let use = all.filter((t) => ids.includes(t.tid));
+  if (!use.length) use = all;
+  const key = use === all ? "*" : use.map((t) => t.tid).join(",");
+  if (key !== cur) {
+    M._omr_clear_templates();
+    for (const t of use) addTpl(t);
+    cur = key;
+  }
+  return use.length;
 }
 
 /** Đọc phiếu: rgba (Uint8ClampedArray/ArrayBuffer) + w,h  hoặc  file (bytes JPG/PNG). */
@@ -122,6 +146,7 @@ self.onmessage = async (e) => {
     let result, transfer = [];
     if (msg.type === "read") { result = read(msg); if (result.warped) transfer = [result.warped.buffer]; }
     else if (msg.type === "detect") result = detect(msg);
+    else if (msg.type === "only") result = only(msg);
     else if (msg.type === "annotate") { result = annotate(msg); if (result) transfer = [result.buffer]; }
     else if (msg.type === "qr") result = qr(msg);
     else throw new Error("Lệnh lạ: " + msg.type);

@@ -3,9 +3,9 @@
 // Dịch từ lib/ui/camera_screen.dart. Chế độ "qr" dùng để quét QR đáp án.
 import { Camera, Flashlight, FlashlightOff, ListChecks, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type DetectResult, omrLive } from "@/lib/omr/engine";
+import { type DetectResult, omrLive, tplFamily } from "@/lib/omr/engine";
 import { type Ctl, beep, classify } from "@/lib/omr/controller";
-import { gradeSheet, madeKey, maxScore, soatFlags, type SheetRec } from "@/lib/omr/session";
+import { gradeSheet, madeKey, maxScore, soatFlags, tplLock, type SheetRec } from "@/lib/omr/session";
 
 type Pt = [number, number];
 const move = (a: Pt[], b: Pt[]) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
@@ -17,6 +17,8 @@ function sameSheet(a: Record<string, string>, b: Record<string, string>) {
   for (const k of keys) if ((a[k] ?? "") === (b[k] ?? "")) same++;
   return same / keys.size >= 0.9;
 }
+/** Điều kiện tự chụp: phiếu chiếm >= 12% khung hình, giữ yên 2 khung liền (lệch <= 4,5% khung hình – nới cho cầm tay). */
+const MIN_AREA = 0.12, STEADY_N = 2, STEADY_MOVE = 0.045;
 const area = (q: Pt[]) => Math.abs(q.reduce((s, a, i) => { const b = q[(i + 1) % 4]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
 
 function grab(video: HTMLVideoElement, maxSide: number, cv: HTMLCanvasElement): ImageData {
@@ -160,6 +162,7 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
     lockId: -1, retried: false, missSince: 0,   // phiếu gây khoá, đã tự chụp lại 1 lần chưa, mất dấu phiếu từ lúc nào
     waitRead: true, waitId: -1, fails: 0,        // ảnh đang chờ, số lần liền không đạt cùng 1 tờ
     qcOk: false, readSh: null as SheetRec | null, // ảnh đang chờ đã qua kiểm tra nhanh / đã chấm xong
+    tpl: null as string | null,                   // bộ mẫu đang nạp vào lõi camera ("" = mọi mẫu)
   });
   useEffect(() => { st.current.auto = auto; st.current.sound = sound; st.current.waitRead = waitRead; }, [auto, sound, waitRead]);
 
@@ -286,6 +289,11 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
       if (!busy && v && v.videoWidth && !document.hidden && !st.current.capturing) {
         busy = true;
         try {
+          // lô đã khoá mẫu (từ phiếu đầu) -> lõi camera chỉ dò theo mẫu đó (và bộ toạ độ cùng phiếu): nhanh hơn nhiều
+          const lock = ctl.s ? tplLock(ctl.s) : null;
+          const want = lock ? tplFamily(lock).join(",") : "";
+          if (want !== st.current.tpl) { await omrLive().only(want ? want.split(",") : []); st.current.tpl = want; }
+          if (!alive) return;
           const r = await omrLive().detect(grab(v, 800, small.current!));
           if (!alive) return;
           const s = st.current;
@@ -300,12 +308,12 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
             }
             // giữ yên: so khung hiện tại với 2 khung trước (nới cho cầm tay)
             const prev = s.hist[s.hist.length - 1];
-            if (prev && move(prev, cs) > 0.025) s.hist = [];
+            if (prev && move(prev, cs) > STEADY_MOVE) s.hist = [];
             s.hist.push(cs);
-            if (s.hist.length > 3) s.hist.shift();
-            const big = area(cs) > 0.18;
-            setSteady(big ? s.hist.length / 3 : 0);
-            const stable = s.hist.length >= 3 && move(s.hist[0], cs) < 0.03;
+            if (s.hist.length > STEADY_N) s.hist.shift();
+            const big = area(cs) > MIN_AREA;
+            setSteady(big ? s.hist.length / STEADY_N : 0);
+            const stable = s.hist.length >= STEADY_N && move(s.hist[0], cs) <= STEADY_MOVE;
             if (s.auto && !s.locked && s.waitId < 0 && big && stable) capture();
           } else {
             s.missing++;
@@ -327,7 +335,7 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
     };
     tick();
     return () => { alive = false; };
-  }, [capture]);
+  }, [capture, ctl]);
 
   const failHard = retry !== null && locked;          // 3 lần lỗi: thôi tự chụp
   const hint = capturing ? "Đang chụp…"
@@ -336,7 +344,7 @@ export function CameraScan({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) 
     : retry !== null ? `✗ ${retry} – CHỤP LẠI phiếu này`
     : locked ? (waitRead ? (done ? done.sub : "Lấy phiếu ra, đặt phiếu tiếp theo") : "Đã chụp ✓  Lấy phiếu ra, đặt phiếu tiếp theo")
     : !corners ? "Đưa cả phiếu vào khung, thấy đủ 4 ô vuông đen ở góc"
-    : area(corners) <= 0.18 ? "Đưa camera lại gần hơn"
+    : area(corners) <= MIN_AREA ? "Đưa camera lại gần hơn"
     : auto ? "Giữ yên máy…" : "Đã thấy phiếu – bấm nút chụp";
 
   const color = locked ? "#0284c7" : "#16a34a";
