@@ -23,6 +23,8 @@ export function tplFamily(id: string): string[] {
   return f ? [i, ...f.filter((x) => x !== i)] : [i];
 }
 /** Tên hiển thị của mẫu (theo mã mẫu lõi trả về). */
+/** Mẫu có trong danh sách đang dùng không (mẫu đã bỏ, vd 50-10-12 chung, -> coi như chưa khoá mẫu). */
+export const tplKnown = (id: string) => TEMPLATE_INFO.some((t) => t.id === (ALIAS[id] ?? id));
 export const tplTitle = (id: string | null | undefined) => (id ? TEMPLATE_INFO.find((t) => t.id === (ALIAS[id] ?? id))?.name ?? id : "");
 // Mẫu phiếu tự nhận khi chấm (dùng chung bộ toạ độ với app máy tính TN19). Thêm mẫu: đặt file *_toado.json
 // (và ảnh *_ref.png nếu toạ độ có "digit_ref") vào public/omr/templates/ rồi thêm tên vào đây (và sw.js).
@@ -30,7 +32,6 @@ export const TEMPLATES = [
   "phieu_32_6_12_v2",
   "phieu_40_8_6_m8",
   "phieu_40_8_6",
-  "phieu_50_10_12",
   "phieu_a4_4md_co_phach",
   "phieu_bo_gddt_40cau",
   "phieu_hsg_phu_tho_50_10_12",
@@ -60,7 +61,6 @@ export const TEMPLATE_INFO: { id: string; name: string }[] = [
   { id: "PHU-THO-40-8-6", name: "40-8-6 · Phú Thọ (SBD 8 số, mã đề 4 số) – 3 ô góc" },
   { id: "PHU-THO-40-8-6-4G", name: "40-8-6 · Phú Thọ – 4 ô góc (SBD 8 số, mã đề 4 số)" },
   { id: "QM-2025-A4", name: "40-8-6 · QM 2025 – A4 (SBD 6 số, mã đề 3 số)" },
-  { id: "TT-PHIEU-50-10-12", name: "50-10-12 · 50-10-12 (50 câu – 10 Đ/S – 12 trả lời ngắn)" },
   { id: "HSG-PHU-THO-50-10-12", name: "50-10-12 · HSG Phú Thọ 2026 (SBD 8 số, mã đề 4 số)" },
 ];
 

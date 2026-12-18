@@ -51,7 +51,7 @@ Bản web tinh gọn hơn app máy tính TN19: chỉ giữ đường chính "có
   phiếu còn lại là phiếu chụp sai mẫu, cả hai đều không đọc được SBD/mã đề).
 - Có các sửa của TN19: bớt báo nét lạ / tô 2 ô oan (vết tẩy, viền ô), bớt báo "mã đề tô nhạt" ở mẫu tự tạo,
   vết bẩn mờ coi là trống, Phần III ô tẩy chưa sạch, dò 3 ô góc khi mất 1 góc, ảnh điện thoại quá lớn tự thu nhỏ.
-- **Mẫu phiếu dùng chung với TN19** (16 mẫu, `public/omr/templates/`): thêm Phú Thọ 20-2-2, 28-2-4, 40-8-6 (3 và 4 ô góc),
+- **Mẫu phiếu dùng chung với TN19** (15 mẫu; bỏ mẫu 50-10-12 chung 12/2026, `public/omr/templates/`): thêm Phú Thọ 20-2-2, 28-2-4, 40-8-6 (3 và 4 ô góc),
   KTCK Phú Thọ 28-2-2, HSG Phú Thọ 50-10-12, A4 4 mã đề có phách, 40-8-6 8 ô mốc to, Bộ GD&ĐT 40 câu, 40 câu TN Team.
   Mẫu nào có `digit_ref` thì web tải kèm ảnh `*_ref.png` (chữ số in sẵn của SBD / mã đề) để căn SBD, mã đề như TN19.
 - Mẫu cũ "Phiếu 40 câu Cục QLCL" (`phieu_40_8_6_gt`) gộp vào "Bộ GD&ĐT 40 câu" (cùng phiếu, đọc mã đề chắc hơn);
