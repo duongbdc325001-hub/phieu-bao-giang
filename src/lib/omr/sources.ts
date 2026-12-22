@@ -5,7 +5,13 @@
 // - TIFF nhiều trang (máy scan hay lưu kiểu này): mỗi trang 1 phiếu (UTIF).
 // Mỗi phiếu chỉ được giải mã khi tới lượt chấm, để file scan hàng chục trang không làm tràn bộ nhớ điện thoại.
 
+import { readSide } from "./engine";
+import { pdfJpegs } from "./pdfJpeg";
+
 export const MAX_SIDE = 2600;
+/** Máy đọc ảnh đủ cỡ (máy tính, điện thoại nhiều RAM): ảnh phải vẽ lại (HEIC, TIFF, PDF không phải bản scan) giữ tới
+ *  3300 px như TN19; máy khác 2600 px. */
+const sideMax = () => (readSide() === 0 ? 3300 : MAX_SIDE);
 export type Loaded = { img: ImageData } | { file: ArrayBuffer };
 export interface Source { name: string; load: () => Promise<Loaded> }
 
@@ -13,7 +19,7 @@ export interface Source { name: string; load: () => Promise<Loaded> }
 export const ACCEPT = "image/*,application/pdf,.pdf,.tif,.tiff,.heic,.heif";
 
 function toImageData(src: CanvasImageSource, w: number, h: number): ImageData {
-  const k = Math.min(1, MAX_SIDE / Math.max(w, h));
+  const k = Math.min(1, sideMax() / Math.max(w, h));
   const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
   const cv = document.createElement("canvas");
   cv.width = cw; cv.height = ch;
@@ -30,11 +36,13 @@ const isPdf = (f: File) => f.type === "application/pdf" || ext(f) === "pdf";
 const isTiff = (f: File) => /tiff?/.test(f.type) || ext(f) === "tif" || ext(f) === "tiff";
 const stem = (f: File) => f.name.replace(/\.[^.]+$/, "");
 
-/** Ảnh thường: trình duyệt giải mã; trình duyệt không đọc được thì để lõi C++ thử (JPG/PNG/BMP). */
+/** Ảnh thường: trình duyệt giải mã; trình duyệt không đọc được thì để lõi C++ thử (JPG/PNG/BMP).
+ *  Máy đọc ảnh đủ cỡ: JPG/PNG đưa thẳng file vào lõi (lõi tự xoay theo EXIF, tự thu nhỏ như TN19) -> trùng TN19. */
 function imageSource(f: File): Source {
   return {
     name: f.name,
     load: async () => {
+      if (readSide() === 0 && /^(jpe?g|png)$/.test(ext(f))) return { file: await f.arrayBuffer() };
       try {
         const bmp = await createImageBitmap(f);
         try { return { img: toImageData(bmp, bmp.width, bmp.height) }; } finally { bmp.close(); }
@@ -70,14 +78,24 @@ function loadPdfjs(): Promise<any> {
 
 async function pdfSources(f: File): Promise<Source[]> {
   const pdfjs = await loadPdfjs();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+  const data = new Uint8Array(await f.arrayBuffer());
+  // PDF scan (mỗi trang 1 ảnh JPEG): lấy thẳng ảnh như TN19 – nhanh, đủ nét. Máy yếu (điện thoại) vẫn vẽ lại 2600 px.
+  const jpgs = readSide() === 0 ? pdfJpegs(data) : [];
+  const doc = await pdfjs.getDocument({ data }).promise;
   const n = doc.numPages;
+  if (jpgs.length === n && n > 0) {
+    doc.destroy();
+    return jpgs.map((j, i) => ({
+      name: n > 1 ? `${stem(f)} (trang ${i + 1}).pdf` : f.name,
+      load: async () => ({ file: j.bytes.slice().buffer as ArrayBuffer }),
+    }));
+  }
   return Array.from({ length: n }, (_, i) => ({
     name: n > 1 ? `${stem(f)} (trang ${i + 1}).pdf` : f.name,
     load: async () => {
       const page = await doc.getPage(i + 1);
       const v1 = page.getViewport({ scale: 1 });
-      const vp = page.getViewport({ scale: MAX_SIDE / Math.max(v1.width, v1.height) });
+      const vp = page.getViewport({ scale: sideMax() / Math.max(v1.width, v1.height) });
       const cv = document.createElement("canvas");
       cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
       const ctx = cv.getContext("2d", { willReadFrequently: true })!;
@@ -111,7 +129,7 @@ async function tiffSources(f: File): Promise<Source[]> {
       const px = new Uint8ClampedArray(rgba.byteLength);
       px.set(rgba);
       const full = new ImageData(px, ifd.width, ifd.height);
-      if (Math.max(ifd.width, ifd.height) <= MAX_SIDE) return { img: full };
+      if (Math.max(ifd.width, ifd.height) <= sideMax()) return { img: full };
       const cv = document.createElement("canvas");
       cv.width = ifd.width; cv.height = ifd.height;
       cv.getContext("2d")!.putImageData(full, 0, 0);

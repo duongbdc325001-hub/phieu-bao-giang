@@ -283,13 +283,18 @@ export function isDesktop(): boolean {
 }
 
 /** Số luồng chấm song song. Mỗi luồng giữ ~330 MB bộ nhớ.
- *  Máy tính: 2 luồng từ 6 nhân CPU, 3 luồng từ 12 nhân (Safari trên Mac không báo RAM nên xét theo số nhân).
+ *  Máy tính: tới 4 luồng theo số nhân CPU và RAM.
  *  Điện thoại: 2 luồng chỉ khi Chrome báo từ 8 GB RAM và từ 6 nhân; iPhone / máy yếu 1 luồng. */
 export function readerCount(): number {
   if (typeof navigator === "undefined") return 1;
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const cpu = navigator.hardwareConcurrency || 1;
-  if (isDesktop() && (mem == null || mem >= 4)) return cpu >= 12 ? 3 : cpu >= 6 ? 2 : 1;
+  if (isDesktop()) {
+    // máy tính: tới 4 luồng – theo số nhân (mỗi luồng ~1 nhân, chừa 1 nửa cho máy) và RAM (Chrome báo tối đa 8 GB;
+    // Safari / Firefox không báo -> coi như đủ cho 4 luồng ~1,5 GB)
+    const byMem = mem == null || mem >= 8 ? 4 : mem >= 4 ? 2 : 1;
+    return Math.max(1, Math.min(4, Math.floor(cpu / 2), byMem));
+  }
   return mem != null && mem >= 8 && cpu >= 6 ? 2 : 1;
 }
 /** Cạnh dài tối đa của ảnh đưa vào lõi. 0 = để lõi tự thu nhỏ như app máy tính TN19 (ảnh > 3600 px về 3300 px)

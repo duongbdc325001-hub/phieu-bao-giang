@@ -44,6 +44,13 @@ Bản web tinh gọn hơn app máy tính TN19: chỉ giữ đường chính "có
 - **Mỗi lô chỉ 1 mẫu phiếu**: khoá theo phiếu đầu. Phiếu nắn không được thì chỉ thử các bộ toạ độ khác của CÙNG phiếu
   (8 ô mốc to ↔ A4 có phách; Phú Thọ 3 ↔ 4 ô góc); vẫn không được thì báo "Không khớp mẫu phiếu của lô" ở Cần xem.
 
+## Chấm trên máy tính: nhanh hơn, đủ nét như TN19 (22/12/2026)
+- PDF scan: `pdfJpeg.ts` lấy thẳng ảnh JPEG nhúng (mỗi trang 1 ảnh, như `pdf_to_images` của TN19), không vẽ lại trang
+  bằng pdf.js -> nhanh, ảnh đủ cỡ. Trên 2 PDF thật (51 + 24 trang): ảnh lấy ra trùng từng byte với `pdfimages -j`.
+  Không phải PDF scan (số ảnh ≠ số trang) thì vẫn vẽ lại (3300 px trên máy tính).
+- Ảnh JPG/PNG trên máy tính: đưa thẳng file vào lõi (lõi xoay EXIF, thu nhỏ > 3600 px về 3300 px như TN19).
+- Máy tính chấm tới 4 phiếu cùng lúc (theo số nhân CPU và RAM).
+
 ## Giảm soát SBD / mã đề tô nhạt (= TN19 v63, 22/12/2026)
 - Lõi: cột SBD / mã đề tô rất nhạt nhưng ô đó nổi hẳn cả cột (>= 0.04 và >= 3 lần ô thứ hai) -> nhận chữ số, cờ
   `to_nhat`; **chỉ khi nhờ vậy cả trường đủ số** (cột bỏ trống có vết tẩy vẫn là trống).
