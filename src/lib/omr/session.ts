@@ -106,6 +106,8 @@ export interface SheetRec {
   /** mã đề / SBD máy đọc (có "?") khi máy tự nhận theo đáp án / danh sách lớp (khớp duy nhất) */
   made_raw?: string;
   sbd_auto?: string;
+  /** SBD máy đọc khi học sinh chỉ tô vài số ở cuối / đầu cột (vd "????28" -> SBD 28) */
+  sbd_short?: string;
 }
 
 export interface LogEntry { time: string; file: string; muc: string; cu: string; moi: string; nguoi: string }
@@ -134,7 +136,7 @@ export interface Session {
   graded: boolean; graded_at: string | null;
   tpls: Record<string, TplInfo>;
   next_id: number;
-  /** bỏ qua soát SBD (chấm bằng điện thoại cá nhân, học sinh không cần tô SBD): chỉ soát mã đề */
+  /** bỏ qua soát SBD: chỉ soát mã đề. Mặc định bật (bài mới); tắt khi thầy cô tích "Soát số báo danh". */
   skip_sbd?: boolean;
   /** mức soát 0..2 (mặc định 2 = Kỹ), xem canSoat() */
   soat?: number;
@@ -154,6 +156,7 @@ export function newSession(id: string, name: string): Session {
     version: 1, id, name, created: t, updated: t,
     keys: {}, key_source: {}, key_errors: [], students: {}, class_file: null,
     scale: defaultScale(), sheets: [], log: [], graded: false, graded_at: null, tpls: {}, next_id: 0,
+    skip_sbd: true,   // mặc định không soát SBD; tích "Soát số báo danh" (Nâng cao) mới soát
   };
 }
 
@@ -274,6 +277,12 @@ export function autoIds(s: Session) {
       }
     }
     if (s.skip_sbd) continue;
+    // SBD chỉ tô vài số liền nhau ở cuối hoặc đầu (số thứ tự trong lớp…): "????28" -> 28, "023?????" -> 023
+    const bs = sh.sbd_short ?? sh.sbd;
+    const sm = /^\?+(\d{1,4})$/.exec(bs) ?? /^(\d{1,4})\?+$/.exec(bs);
+    if (sm && (!sh.id_done || sh.sbd_short != null)) {
+      if (sh.sbd !== sm[1]) { sh.sbd_short = bs; sh.sbd = sm[1]; s.graded = false; }
+    } else if (sh.sbd_short != null && !sm) { sh.sbd = sh.sbd_short; delete sh.sbd_short; }
     const b0 = sh.sbd_auto ?? sh.sbd;
     if (b0.includes("?") && (!sh.id_done || sh.sbd_auto != null)) {
       const c = matchCodes(b0, studs, Math.max(3, Math.floor(b0.length / 3)));
@@ -305,7 +314,7 @@ export function idProblems(s: Session, sh: SheetRec): Problem[] {
   const skip = !!s.skip_sbd;
   if (!skip) {
     if (bad(sbd)) out.push({ code: "sbd", msg: "SBD tô thiếu / tô 2 ô", blocking: true });
-    else if (sh.flags.some((f) => f.startsWith("sbd_") && flagOn(s, f)) && !sh.id_done && sh.sbd_auto == null
+    else if (sh.flags.some((f) => f.startsWith("sbd_") && !f.endsWith(":trong") && flagOn(s, f)) && !sh.id_done && sh.sbd_auto == null
       && !faintOk(sh, "sbd_", Object.keys(s.students).length > 0 && studentName(s, sbd) != null))
       out.push({ code: "sbd_mo", msg: "SBD tô nhạt, cần xác nhận", blocking: false });
   }
@@ -341,7 +350,7 @@ function log(s: Session, sh: SheetRec, muc: string, cu: string, moi: string, ngu
 }
 
 export function setId(s: Session, sh: SheetRec, v: { sbd?: string; made?: string }) {
-  if (v.sbd != null) delete sh.sbd_auto;          // thầy cô sửa tay: máy không tự nhận lại nữa
+  if (v.sbd != null) { delete sh.sbd_auto; delete sh.sbd_short; }   // thầy cô sửa tay: máy không tự nhận lại nữa
   if (v.made != null) delete sh.made_raw;
   if (v.sbd != null && v.sbd !== sh.sbd) { log(s, sh, "SBD", sh.sbd, v.sbd); sh.sbd = v.sbd; }
   if (v.made != null && v.made !== sh.made) { log(s, sh, "MADE", sh.made, v.made); sh.made = v.made; }

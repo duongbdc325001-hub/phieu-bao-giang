@@ -19,9 +19,10 @@ export function numStr(v: string): string {
   return v;
 }
 
+/** Mã đề giữ đúng như trong file đáp án (101 vẫn là 101, không thêm số 0). Phiếu tô "0101" hay "101" vẫn khớp
+ *  vì madeKey so sánh bỏ số 0 đầu. */
 export function normMade(v: string): string {
-  v = numStr(v);
-  return digits.test(v) ? v.padStart(4, "0") : v;
+  return numStr(v);
 }
 
 export function normP2(v: string): string | null {
