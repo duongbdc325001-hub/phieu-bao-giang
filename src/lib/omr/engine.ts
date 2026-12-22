@@ -24,8 +24,8 @@ export function tplFamily(id: string): string[] {
 }
 /** Tên hiển thị của mẫu (theo mã mẫu lõi trả về). */
 /** Mẫu có trong danh sách đang dùng không (mẫu đã bỏ, vd 50-10-12 chung, -> coi như chưa khoá mẫu). */
-export const tplKnown = (id: string) => TEMPLATE_INFO.some((t) => t.id === (ALIAS[id] ?? id));
-export const tplTitle = (id: string | null | undefined) => (id ? TEMPLATE_INFO.find((t) => t.id === (ALIAS[id] ?? id))?.name ?? id : "");
+export const tplKnown = (id: string) => allTemplateInfo().some((t) => t.id === (ALIAS[id] ?? id));
+export const tplTitle = (id: string | null | undefined) => (id ? allTemplateInfo().find((t) => t.id === (ALIAS[id] ?? id))?.name ?? id : "");
 // Mẫu phiếu tự nhận khi chấm (dùng chung bộ toạ độ với app máy tính TN19). Thêm mẫu: đặt file *_toado.json
 // (và ảnh *_ref.png nếu toạ độ có "digit_ref") vào public/omr/templates/ rồi thêm tên vào đây (và sw.js).
 export const TEMPLATES = [
@@ -64,6 +64,83 @@ export const TEMPLATE_INFO: { id: string; name: string }[] = [
   { id: "HSG-PHU-THO-50-10-12", name: "50-10-12 · HSG Phú Thọ 2026 (SBD 8 số, mã đề 4 số)" },
 ];
 
+// ---------------------------------------------------------------- mẫu phiếu thầy cô tự thêm (như "Thêm toạ độ phiếu" của TN19)
+/** Lưu trong trình duyệt (localStorage) của máy này: file *_toado.json (+ ảnh *_ref.png nếu toạ độ có "digit_ref"). */
+export interface CustomTpl { file: string; id: string; name: string; json: string; ref?: string; refFile?: string }
+const CUSTOM_KEY = "omr_mau_phieu_them";
+
+export function customTemplates(): CustomTpl[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+function saveCustom(list: CustomTpl[]) {
+  localStorage.setItem(CUSTOM_KEY, JSON.stringify(list));
+}
+/** Mọi mẫu: có sẵn + tự thêm (tên mẫu tự thêm ghi rõ "tự thêm"). */
+export function allTemplateInfo(): { id: string; name: string }[] {
+  return [...TEMPLATE_INFO, ...customTemplates().map((t) => ({ id: t.id, name: t.name }))];
+}
+
+const toB64 = (u: Uint8Array) => { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+/** Kiểm tra file toạ độ giống TN19 (add_template_files) -> danh sách mẫu sẽ thêm. Ném lỗi (tiếng Việt) nếu file không hợp lệ. */
+export function parseCustomTemplates(files: { name: string; bytes: Uint8Array }[]): CustomTpl[] {
+  const jsons = files.filter((f) => f.name.toLowerCase().endsWith(".json"));
+  if (!jsons.length) throw new Error("Chưa chọn file toạ độ (.json).");
+  const out: CustomTpl[] = [];
+  for (const f of jsons) {
+    const text = new TextDecoder().decode(f.bytes).replace(/^\uFEFF/, "");
+    let d: Record<string, unknown>;
+    try { d = JSON.parse(text); } catch (e) { throw new Error(`${f.name}: không đọc được file JSON (${(e as Error).message}).`); }
+    const miss = ["bubbles", "corner_markers", "layout"].filter((k) => !(k in d));
+    if (miss.length || !Array.isArray(d.bubbles) || !d.bubbles.length)
+      throw new Error(`${f.name}: không phải file toạ độ phiếu (thiếu ${miss.join(", ") || "bubbles"}).`);
+    let file = f.name.replace(/\.json$/i, "");
+    if (!file.endsWith("_toado")) file += "_toado";
+    file = file.slice(0, -"_toado".length);
+    const id = typeof d.template === "string" && d.template ? d.template : file;
+    if (TEMPLATE_INFO.some((t) => t.id === id) || ALIAS[id])
+      throw new Error(`${f.name}: trùng mã mẫu có sẵn "${id}" – mẫu này web đã có, không cần thêm.`);
+    const refName = (d.digit_ref as { file?: string } | undefined)?.file;
+    let ref: string | undefined;
+    if (refName) {
+      const png = files.find((x) => x.name === refName || x.name.toLowerCase() === refName.toLowerCase());
+      if (!png) throw new Error(`${f.name} cần thêm ảnh “${refName}” (chọn cùng lúc với file .json).`);
+      ref = toB64(png.bytes);
+    }
+    const L = d.layout as { part1?: number; part2?: number; part3?: number } | undefined;
+    const struct = L ? `${L.part1 ?? 0}-${L.part2 ?? 0}-${L.part3 ?? 0} · ` : "";
+    const name = `${struct}${typeof d.name === "string" && d.name ? d.name : file} (tự thêm)`;
+    out.push({ file, id, name, json: text, ref, refFile: refName });
+  }
+  return out;
+}
+
+/** Thêm mẫu (cùng mã thì thay bản cũ), khởi động lại lõi để nạp mẫu mới. Mẫu lõi không nạp được thì bỏ ra và báo lỗi. */
+export async function addCustomTemplates(list: CustomTpl[]): Promise<{ added: string[]; bad: string[] }> {
+  const old = customTemplates();
+  const ids = new Set(list.map((t) => t.id));
+  saveCustom([...old.filter((t) => !ids.has(t.id)), ...list]);
+  resetEngines();
+  let bad: string[] = [];
+  try {
+    bad = (await omr().init()).bad ?? [];
+  } catch (e) {
+    saveCustom(old); resetEngines();
+    throw e;
+  }
+  if (bad.length) { saveCustom(customTemplates().filter((t) => !bad.includes(t.id))); resetEngines(); }
+  return { added: list.filter((t) => !bad.includes(t.id)).map((t) => t.name), bad: list.filter((t) => bad.includes(t.id)).map((t) => t.name) };
+}
+
+export function removeCustomTemplate(id: string) {
+  saveCustom(customTemplates().filter((t) => t.id !== id));
+  resetEngines();
+}
+
 /** Trình duyệt có WebAssembly SIMD (Chrome 91+, Safari 16.4+) -> dùng lõi omr-simd.wasm (nhanh ~2 lần), không thì omr.wasm. */
 export const hasWasmSimd = (() => {
   try {
@@ -84,7 +161,7 @@ class OmrEngine {
   private w: Worker | null = null;
   private seq = 0;
   private pending = new Map<number, { res: (v: any) => void; rej: (e: Error) => void }>();
-  private initP: Promise<{ version: number; templates: string[] }> | null = null;
+  private initP: Promise<{ version: number; templates: string[]; bad?: string[] }> | null = null;
 
   private call<T>(type: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []): Promise<T> {
     if (!this.w) throw new Error("Lõi chấm chưa khởi động");
@@ -120,10 +197,13 @@ class OmrEngine {
         for (const p of this.pending.values()) p.rej(new Error(e.message || "Lõi chấm bị lỗi"));
         this.pending.clear();
       };
-      return this.call<{ version: number; templates: string[] }>("init", {
+      const custom = customTemplates().map((t) => ({
+        id: t.file, json: t.json, ref: t.ref ? (fromB64(t.ref).buffer as ArrayBuffer) : null, custom: true,
+      }));
+      return this.call<{ version: number; templates: string[]; bad?: string[] }>("init", {
         base: new URL(BASE, location.href).href, wasm,
-        templates: TEMPLATES.map((t, i) => ({ id: t, json: tpls[i], ref: refs[i] })),
-      }, [wasm as ArrayBuffer, ...refs.filter((r): r is ArrayBuffer => !!r)]);
+        templates: [...TEMPLATES.map((t, i) => ({ id: t, json: tpls[i], ref: refs[i] })), ...custom],
+      }, [wasm as ArrayBuffer, ...refs.filter((r): r is ArrayBuffer => !!r), ...custom.flatMap((c) => (c.ref ? [c.ref] : []))]);
     })();
     this.initP.catch(() => { this.initP = null; }); // lỗi mạng: lần sau thử lại
     return this.initP;
@@ -184,6 +264,11 @@ class OmrEngine {
 
 let inst: OmrEngine | null = null;
 let live: OmrEngine | null = null;
+/** Tắt mọi lõi đang chạy: lần dùng sau tự khởi động lại và nạp lại danh sách mẫu (sau khi thêm / xoá mẫu tự thêm). */
+export function resetEngines() {
+  inst?.close(); live?.close();
+  for (const e of extra) e?.close();
+}
 /** Lõi dùng để chấm phiếu (mỗi phiếu vài giây). */
 export const omr = () => (inst ??= new OmrEngine());
 /** Lõi riêng cho camera (dò phiếu / QR mỗi khung hình): không phải xếp hàng chờ phiếu đang chấm. */

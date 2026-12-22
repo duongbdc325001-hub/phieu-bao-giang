@@ -44,6 +44,13 @@ Bản web tinh gọn hơn app máy tính TN19: chỉ giữ đường chính "có
 - **Mỗi lô chỉ 1 mẫu phiếu**: khoá theo phiếu đầu. Phiếu nắn không được thì chỉ thử các bộ toạ độ khác của CÙNG phiếu
   (8 ô mốc to ↔ A4 có phách; Phú Thọ 3 ↔ 4 ô góc); vẫn không được thì báo "Không khớp mẫu phiếu của lô" ở Cần xem.
 
+## Nhập toạ độ phiếu (22/12/2026)
+- Bước ① → **Nâng cao** → **Nhập toạ độ phiếu**: chọn file `*_toado.json` (tạo bằng "Định phiếu" của TN19, kèm ảnh
+  `*_ref.png` nếu toạ độ có `digit_ref`). Kiểm tra như TN19 (`add_template_files`): phải có `bubbles`, `corner_markers`,
+  `layout`; trùng mã mẫu có sẵn thì báo; cùng mã mẫu tự thêm thì thay bản cũ.
+- Lưu trong trình duyệt của máy đó (localStorage `omr_mau_phieu_them`), dùng được khi mất mạng; máy khác phải nhập lại.
+  Thêm/xoá mẫu thì lõi tự khởi động lại để nạp. Mẫu lõi không nạp được thì bỏ ra và báo, không làm hỏng các mẫu khác.
+
 ## Theo TN19 v60–v62 (22/12/2026)
 - Lõi = TN19 v60: **chỉnh từng ô theo viền in** (`refine_bubbles`). Giấy cong (scan/chụp điện thoại) làm các hàng trong
   1 cột lệch khác nhau -> vòng đo đè viền ô/khung, Phần III đọc thừa số 9 (2,1 -> 2,19). Nay mỗi khối trả lời khớp
