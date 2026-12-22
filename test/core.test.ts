@@ -233,11 +233,11 @@ describe("QR đáp án + file mẫu của người dùng", async () => {
 test("Chữ đáp án của web đảo đề = file đáp án mẫu (Câu | 101 | 102 …)", async () => {
   const f = await loadKeyFile("dap-an.csv", fx("dap-an.csv"));
   expect(f.errors).toEqual([]);
-  expect(Object.keys(f.keys)).toEqual(["0101", "0102", "0103", "0104"]);
-  expect(Object.keys(f.keys["0101"].I).length).toBe(12);
-  expect(f.keys["0101"].II[1]).toBe("SDSD");
+  expect(Object.keys(f.keys)).toEqual(["101", "102", "103", "104"]);
+  expect(Object.keys(f.keys["101"].I).length).toBe(12);
+  expect(f.keys["101"].II[1]).toBe("SDSD");
   const q = decodeKeysText(readFileSync("test/fixtures/qr_web_dao_de.txt", "utf8"));
-  expect(Object.keys(q)).toEqual(["0101", "0102", "0103", "0104"]);
+  expect(Object.keys(q)).toEqual(["101", "102", "103", "104"]);
   for (const m of Object.keys(q)) for (const p of PARTS) expect(q[m][p]).toEqual(f.keys[m][p]);
   const e = encodeKeysText(f.keys);
   expect(e.startsWith("ĐÁP ÁN - 4 MÃ ĐỀ")).toBe(true);
@@ -299,18 +299,18 @@ test("File đáp án mẫu duy nhất (xlsx, csv) đọc đúng; số câu tuỳ
   for (const f of ["Mau_dap_an.xlsx", "Mau_dap_an.csv"]) {
     const r = await loadKeyFile(f, pub(f));
     expect(r.errors, f).toEqual([]);
-    expect(Object.keys(r.keys), f).toEqual(["0101", "0102", "0103", "0104"]);
-    const k = r.keys["0103"];
+    expect(Object.keys(r.keys), f).toEqual(["101", "102", "103", "104"]);
+    const k = r.keys["103"];
     expect([Object.keys(k.I).length, Object.keys(k.II).length, Object.keys(k.III).length], f).toEqual([12, 4, 6]);
     expect(k.III[1], f).toBe("-54");
   }
   const csv = 'Câu,201,202,203\nI.1,A,B,C\nI.2,D,D,D\nI.3,B,,A\nII.1,ĐĐSS,DSDS,SSSS\nIII.1,"0,5",-2,12\nIII.2,3,4,5\n';
   const r = await loadKeyFile("x.csv", enc(csv));
   expect(r.errors).toEqual([]);
-  expect(Object.keys(r.keys)).toEqual(["0201", "0202", "0203"]);
-  expect(plain(r.keys["0202"].I)).toEqual({ 1: "B", 2: "D" });
-  expect(r.keys["0201"].II[1]).toBe("DDSS");
-  expect(plain(r.keys["0201"].III)).toEqual({ 1: "0,5", 2: "3" });
+  expect(Object.keys(r.keys)).toEqual(["201", "202", "203"]);
+  expect(plain(r.keys["202"].I)).toEqual({ 1: "B", 2: "D" });
+  expect(r.keys["201"].II[1]).toBe("DDSS");
+  expect(plain(r.keys["201"].III)).toEqual({ 1: "0,5", 2: "3" });
 });
 
 test("Câu tô nhiều ô bị đánh dấu không chấm (*) -> 0 điểm", () => {
@@ -359,13 +359,13 @@ describe("Nối đảo đề -> chấm bài", async () => {
         [{ lab: "I.1", val: "A" }, { lab: "I.2", val: "B" }, { lab: "II.1", val: "S Đ Đ S" }, { lab: "III.1", val: "12" }, { lab: "III.2", val: "?" }],
       ],
     });
-    expect(Object.keys(r.keys)).toEqual(["0101", "0102"]);
-    expect(plain(r.keys["0101"].I)).toEqual({ 1: "D", 2: "C" });
-    expect(r.keys["0101"].II[1]).toBe("DSDS");
-    expect(r.keys["0102"].II[1]).toBe("SDDS");
-    expect(plain(r.keys["0101"].III)).toEqual({ 1: "0.5", 2: "-54" });
-    expect(r.keys["0102"].III[1]).toBe("12");
-    expect(r.errors).toEqual(['Mã đề 0102 câu III.2: đáp án "?" không hợp lệ']); // đảo đề ghi "?" khi đề thiếu đáp án
+    expect(Object.keys(r.keys)).toEqual(["101", "102"]);
+    expect(plain(r.keys["101"].I)).toEqual({ 1: "D", 2: "C" });
+    expect(r.keys["101"].II[1]).toBe("DSDS");
+    expect(r.keys["102"].II[1]).toBe("SDDS");
+    expect(plain(r.keys["101"].III)).toEqual({ 1: "0.5", 2: "-54" });
+    expect(r.keys["102"].III[1]).toBe("12");
+    expect(r.errors).toEqual(['Mã đề 102 câu III.2: đáp án "?" không hợp lệ']); // đảo đề ghi "?" khi đề thiếu đáp án
   });
   test("Đề không chia PHẦN: tự nhận phần theo giá trị", () => {
     const r = keysFromDaoDe({ name: "de", codes: ["1001"], keys: [[{ lab: "1", val: "A" }, { lab: "2", val: "B" }, { lab: "3", val: "ĐĐSS" }, { lab: "4", val: "2,5" }]] });
