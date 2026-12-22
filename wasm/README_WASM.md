@@ -42,6 +42,10 @@ OCV=$HOME/ocv-wasm OCV_SIMD=$HOME/ocv-wasm-simd ./wasm/build.sh
 ```
 
 ## Ghi chú kỹ thuật
+- Bản 22/12/2026 (lõi TN19 v60): máy build cloud vẫn bị chặn tải bộ emsdk (403) -> dùng emscripten 3.1.50 clone
+  từ GitHub (`python3 bootstrap.py`), LLVM 18 của Ubuntu (`apt install clang-18 lld-18 llvm-18`), binaryen 116 tự build
+  (`git clone -b version_116 --depth 1`, cmake + ninja ~15 phút), file `.emscripten` đặt `LLVM_ROOT`, `BINARYEN_ROOT`,
+  `NODE_JS`. OpenCV wasm 2 bản build theo các cờ ở trên (~25 phút mỗi bản với 2 lõi CPU).
 - Bản 12/2026 build bằng emscripten 3.1.50 + LLVM 18.1 của hệ điều hành (Ubuntu 24.04, `LLVM_ROOT=/usr/lib/llvm-18/bin`)
   + binaryen 116 tự build (máy build không tải được bộ emsdk). Kết quả trên 179 phiếu thật trùng bản native TN19.
 - `-fwasm-exceptions`: lõi dùng try/catch nhiều. Cần Safari 15.2+ / Chrome 95+ (iPhone iOS 15.2 trở lên).

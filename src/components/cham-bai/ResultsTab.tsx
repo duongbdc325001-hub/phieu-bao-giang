@@ -1,11 +1,13 @@
 "use client";
 // ③ Kết quả: còn chỗ cần xem thì soát trước (1 danh sách chung); xong thì bảng điểm + tra bài (phúc khảo) + Xuất Excel;
 // phổ điểm, câu nhiều học sinh sai thu vào "Thống kê".
-import { Download, FileSpreadsheet, Images, Loader2, Search } from "lucide-react";
+import { Download, FilePen, FileSpreadsheet, Images, Loader2, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Ctl } from "@/lib/omr/controller";
 import { omr } from "@/lib/omr/engine";
-import { buildResultXlsx, gradedImageName, gradedSpec, questionColumns, sortedActive, statsOf } from "@/lib/omr/export";
+import {
+  buildResultXlsx, editedSheets, gradedImageName, gradedSpec, jpegsToPdf, questionColumns, sortedActive, statsOf,
+} from "@/lib/omr/export";
 import { getImage } from "@/lib/omr/store";
 import { type Session, type SheetRec, idQueue, qQueue, readyToGrade, sbdShown, studentName } from "@/lib/omr/session";
 import { ReviewTab } from "./ReviewTabs";
@@ -86,6 +88,21 @@ export function ResultsTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => vo
     setBusy(null);
   };
 
+  const edited = editedSheets(s);
+  const exportEditedPdf = async () => {
+    setBusy("pdf");
+    try {
+      const jpgs: Uint8Array[] = [];
+      for (const sh of edited) {
+        const jpg = await gradedImage(s, sh);
+        if (jpg) jpgs.push(jpg);
+      }
+      if (!jpgs.length) toast("Không có ảnh bài đã sửa", true);
+      else downloadBytes(jpegsToPdf(jpgs), `bai_da_sua_${safeName(s.name)}.pdf`, "application/pdf");
+    } catch (e) { toast(`Lỗi tạo PDF: ${(e as Error).message}`, true); }
+    setBusy(null);
+  };
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
@@ -95,6 +112,12 @@ export function ResultsTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => vo
         <Btn className="py-3" onClick={exportImages} disabled={!!busy}>
           {busy === "zip" ? <Loader2 size={18} className="animate-spin" /> : <Images size={18} />}Ảnh đã chấm (.zip)
         </Btn>
+        {edited.length > 0 && (
+          <Btn className="col-span-2 py-3" onClick={exportEditedPdf} disabled={!!busy}>
+            {busy === "pdf" ? <Loader2 size={18} className="animate-spin" /> : <FilePen size={18} />}
+            Ảnh {edited.length} bài đã sửa (1 file PDF)
+          </Btn>
+        )}
       </div>
 
       <p className="px-1 text-xs text-slate-500">Mẫu phiếu của lô: <span className="font-medium text-slate-700">{lot.text}</span></p>

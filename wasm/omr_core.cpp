@@ -640,6 +640,80 @@ static void align_blocks(const cv::Mat& ringmap, const Template& T, const Pos& b
     }
 }
 
+// v60: chinh tung o theo vien in (giong refine_bubbles trong omr_engine.py). Giay cong: cac hang trong mot cot
+// lech khac nhau -> vong do de len vien in/khung, doc nham so 9. Tim vien o quanh tung o (+-0.45r), khop mat cong
+// bac 2 (bac 1 neu < 30 o) qua ca khoi, bo diem lac; chi dich theo mat cong muot.
+static const bool REFINE = true;
+
+static void refine_bubbles(const cv::Mat& ringmap, const Template& T, Pos& pos) {
+    Pos in = pos;
+    std::map<double, cv::Mat> kerns;
+    for (auto& bk : T.block_names) {
+        auto& ids = T.blocks.at(bk);
+        const Bubble& b0 = T.bubbles[ids[0]];
+        if (T.is_digit(ids[0]) || b0.region == "sbd" || b0.region == "made" || ids.size() < 12) continue;
+        double r = b0.r * S;
+        double kr = std::round(r * 10) / 10.0;
+        auto it = kerns.find(kr);
+        if (it == kerns.end()) it = kerns.emplace(kr, ring_mask(kr, true)).first;
+        int R = std::max(2, pyround(0.45 * r));
+        Pos pts; for (int i : ids) pts.push_back(in[i]);
+        RoiResp resp = roi_resp(ringmap, it->second, pts, R + 2);
+        int H = ringmap.rows, W = ringmap.cols;
+        double sg = 0.35 * r;
+        vector<cv::Point2d> P, D; vector<double> Wt;
+        for (int i : ids) {
+            double x = in[i].x, y = in[i].y;
+            int xi = pyround(x), yi = pyround(y);
+            if (yi - R < 0 || xi - R < 0 || yi + R >= H || xi + R >= W) continue;
+            double mx = -1e300, be = -1e300, bv = 0; int bdx = 0, bdy = 0;
+            for (int dy = -R; dy <= R; dy++) for (int dx = -R; dx <= R; dx++) {
+                double v = resp.at(yi + dy, xi + dx);
+                mx = std::max(mx, v);
+                double e = v > 0 ? v * std::exp(-(double)(dx * dx + dy * dy) / (2.0 * sg * sg)) : v;
+                if (e > be) { be = e; bdx = dx; bdy = dy; bv = v; }
+            }
+            if (mx <= 0) continue;
+            P.push_back({x, y}); D.push_back({xi + bdx - x, yi + bdy - y}); Wt.push_back(bv);
+        }
+        int n = (int)P.size();
+        if (n < 12) continue;
+        cv::Point2d c(0, 0); for (auto& p : P) c += p; c *= 1.0 / n;
+        double sc = 1.0; for (auto& p : P) sc = std::max(sc, std::max(std::fabs(p.x - c.x), std::fabs(p.y - c.y)));
+        int m = n >= 30 ? 6 : 3;
+        auto row = [&](double x, double y, double* a) {
+            double u = (x - c.x) / sc, v = (y - c.y) / sc;
+            double f[6] = {1, u, v, u * u, u * v, v * v};
+            for (int k = 0; k < m; k++) a[k] = f[k];
+        };
+        cv::Mat A(n, m, CV_64F), Bm(n, 2, CV_64F);
+        for (int j = 0; j < n; j++) { row(P[j].x, P[j].y, A.ptr<double>(j)); Bm.at<double>(j, 0) = D[j].x; Bm.at<double>(j, 1) = D[j].y; }
+        double wmax = *std::max_element(Wt.begin(), Wt.end()) + 1e-6;
+        vector<double> wn(n), w(n);
+        for (int j = 0; j < n; j++) { wn[j] = Wt[j] / wmax; w[j] = wn[j]; }
+        double medwn = median(wn);
+        cv::Mat coef;
+        for (int it2 = 0; it2 < 4; it2++) {
+            cv::Mat Aw = A.clone(), Bw = Bm.clone();
+            for (int j = 0; j < n; j++) { double s = std::sqrt(w[j]); Aw.row(j) *= s; Bw.row(j) *= s; }
+            cv::solve(Aw, Bw, coef, cv::DECOMP_SVD);
+            cv::Mat Rm = Bm - A * coef;
+            vector<double> res(n);
+            for (int j = 0; j < n; j++) res[j] = hyp(Rm.at<double>(j, 0), Rm.at<double>(j, 1));
+            double lim = std::max(2.0, 2.5 * median(res));
+            double sw = 0;
+            for (int j = 0; j < n; j++) { w[j] = res[j] < lim ? wn[j] : 0.0; sw += w[j]; }
+            if (sw < 0.5 * n * medwn) break;
+        }
+        for (int i : ids) {
+            double a[6]; row(in[i].x, in[i].y, a);
+            double dx = 0, dy = 0;
+            for (int k = 0; k < m; k++) { dx += a[k] * coef.at<double>(k, 0); dy += a[k] * coef.at<double>(k, 1); }
+            pos[i] = in[i] + cv::Point2d(clip(dx, -R, R), clip(dy, -R, R));
+        }
+    }
+}
+
 static void align_digit_blocks(const cv::Mat& gray32, const Template& T, const Pos& base, Pos& pos, std::map<string, double>& quality, const cv::Mat& ink = cv::Mat()) {
     if (!T.has_ref) return;
     cv::Mat tgt = ink.empty() ? inkmap(gray32) : ink;
@@ -990,6 +1064,7 @@ static Result read_oriented(const cv::Mat& img, const Template& T, const Reg& re
     Pos pos; std::map<string, double> quality;
     align_blocks(ringmap, T, base, pos, quality);
     align_digit_blocks(minc, T, base, pos, quality, mode == "mau" ? cv::Mat() : ringmap);
+    if (REFINE) refine_bubbles(ringmap, T, pos);
     std::set<string> dig_blocks;
     for (auto& bk : T.block_names) { const string& rg = T.bubbles[T.blocks.at(bk)[0]].region; if (T.is_digit(T.blocks.at(bk)[0]) || rg == "sbd" || rg == "made") dig_blocks.insert(bk); }  // SBD/ma de luon xet rieng
     vector<double> ans_q; for (auto& bk : T.block_names) if (!dig_blocks.count(bk)) ans_q.push_back(quality[bk]);

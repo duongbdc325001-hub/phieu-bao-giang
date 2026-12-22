@@ -1,7 +1,7 @@
 /* Service worker chỉ cho phần chấm bài (scope /dashboard/cham-bai/): mở được trang và chấm khi mất mạng.
    - /omr/* (lõi wasm, mẫu phiếu) và /_next/static/*: lấy từ cache trước, cập nhật ngầm.
    - Trang chấm bài: lấy mạng trước, mất mạng thì dùng bản đã lưu. */
-const CACHE = "cham-bai-v11";
+const CACHE = "cham-bai-v12";
 // Lõi chấm: máy có WebAssembly SIMD dùng omr-simd.wasm (nhanh ~2 lần), máy cũ dùng omr.wasm – chỉ lưu sẵn đúng bản cần.
 const SIMD = (() => {
   try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); }
