@@ -137,6 +137,29 @@ function cellText(v: unknown): string {
 }
 
 export async function readXlsx(bytes: Uint8Array): Promise<string[][][]> {
+  try {
+    return await readXlsxExcelJS(bytes);
+  } catch {
+    // File do phần mềm khác tạo (vd OpenXML SDK: thẻ có tiền tố "x:", đường dẫn tuyệt đối) ExcelJS không mở được
+    // -> đọc lại bằng SheetJS.
+    return readXlsxSheetJS(bytes);
+  }
+}
+
+async function readXlsxSheetJS(bytes: Uint8Array): Promise<string[][][]> {
+  const XLSX = await import("xlsx");
+  const wb = XLSX.read(bytes, { type: "array" });
+  return wb.SheetNames.map((n) => {
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[n], { header: 1, raw: true, defval: "" });
+    return rows.map((r) => {
+      const out = r.map((v) => cellText(v));
+      while (out.length && out[out.length - 1] === "") out.pop();
+      return out;
+    });
+  });
+}
+
+async function readXlsxExcelJS(bytes: Uint8Array): Promise<string[][][]> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);

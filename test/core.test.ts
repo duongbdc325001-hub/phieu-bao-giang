@@ -24,6 +24,14 @@ function mkSheet(s: Session | null, ans: Record<string, string>, made = "0001", 
 }
 
 describe("Đọc file đáp án", () => {
+  test("File Excel do phần mềm khác tạo (OpenXML SDK, thẻ có tiền tố x:) vẫn đọc được", async () => {
+    const r = await loadKeyFile("dap_an_openxml_sdk.xlsx", fx("dap_an_openxml_sdk.xlsx"));
+    expect(r.errors).toEqual([]);
+    expect(Object.keys(r.keys)).toEqual(["1201", "1202", "1203", "1204", "1205", "1206"]);
+    expect(Object.keys(r.keys["1201"].I).length).toBe(50);
+    expect(r.keys["1201"].I[1]).toBe("B");
+    expect(r.keys["1201"].II[1]).toBe("SDSS");
+  });
   test("Mỗi mã đề 1 hàng (.xlsx) và 1 cột (.csv) ra cùng kết quả", async () => {
     const a = await loadKeyFile("dap_an_moi_ma_de_1_hang.xlsx", fx("dap_an_moi_ma_de_1_hang.xlsx"));
     const b = await loadKeyFile("dap_an_moi_ma_de_1_cot.csv", fx("dap_an_moi_ma_de_1_cot.csv"));
