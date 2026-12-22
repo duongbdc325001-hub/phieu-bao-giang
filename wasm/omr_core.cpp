@@ -947,10 +947,17 @@ static Dec decide(const vector<double>& s, const vector<string>& values, double 
     return {values[order[0]], "nghi_ngo", s1, s2};
 }
 
+static const bool FAINT_DIGIT = true;   // v63 (giong omr_engine.py)
+static const double FAINT_MIN = 0.04, FAINT_REL = 3.0;
+
 static Dec decide_digit(const vector<double>& s, const vector<string>& values, double lo, double blank) {
     auto order = argsort_desc(s);
     double s1 = s[order[0]], s2 = s[order[1]], med = median(s);
-    if (s1 <= std::max(lo, blank)) return {"", "ok", s1, s2};
+    if (s1 <= std::max(lo, blank)) {
+        // v63: SBD/ma de to rat nhat nhung o do noi han ca cot (>= 3 lan o thu hai) -> nhan, gan co to_nhat (khong chan)
+        if (FAINT_DIGIT && s1 >= FAINT_MIN && s1 >= FAINT_REL * std::max(s2, 0.005)) return {values[order[0]], "to_nhat", s1, s2};
+        return {"", "ok", s1, s2};
+    }
     if (s2 - med > 0.6 * (s1 - med) && s2 > std::max(lo, blank)) return {"*", "nhieu_o", s1, s2};
     if (s1 - s2 >= std::max(0.10, 0.45 * (s1 - med))) return {values[order[0]], "ok", s1, s2};
     return {values[order[0]], "nghi_ngo", s1, s2};
@@ -1223,13 +1230,20 @@ static Result read_oriented(const cv::Mat& img, const Template& T, const Reg& re
     for (int pass = 0; pass < 2; pass++) {
         string name = pass == 0 ? "sbd" : "made";
         int n = pass == 0 ? T.sbd_digits : T.made_digits;
-        vector<string> digits; vector<double> s1s;
+        vector<string> digits, sts; vector<double> s1s;
         for (int k = 1; k <= n; k++) {
             Dec d = grp(name + "_" + std::to_string(k));
-            s1s.push_back(d.s1);
-            if (d.st != "ok" || d.v.empty()) res.flags.push_back(name + "_" + std::to_string(k) + ":" + (d.v.empty() ? "trong" : d.st));
+            s1s.push_back(d.s1); sts.push_back(d.st);
             digits.push_back(d.v.empty() ? "?" : d.v);
         }
+        // v63: chu so to rat nhat chi nhan khi nho no ca truong du so (giong omr_engine.py)
+        bool has_faint = false, has_gap = false;
+        for (int k = 0; k < n; k++) { has_faint |= sts[k] == "to_nhat"; has_gap |= digits[k] == "?" || digits[k] == "*"; }
+        if (has_faint && has_gap)
+            for (int k = 0; k < n; k++) if (sts[k] == "to_nhat") { digits[k] = "?"; sts[k] = "ok"; }
+        for (int k = 0; k < n; k++)
+            if (sts[k] != "ok" || digits[k] == "?")
+                res.flags.push_back(name + "_" + std::to_string(k + 1) + ":" + (digits[k] == "?" ? "trong" : sts[k]));
         if (name == "sbd") {
             int k = 0; while (k < (int)digits.size() && digits[k] == "?") k++;
             bool rest_ok = true;

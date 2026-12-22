@@ -15,6 +15,7 @@ export const reasonVi: Record<string, string> = {
   vet_scan: "Vệt bụi máy scan",
   to_khong_kin: "Ô tô không kín / nét gạch",
   to_rat_nhat: "Tô rất nhạt",
+  to_nhat: "Tô rất nhạt",
   hai_o_sat_nhau: "Hai ô tô gần bằng nhau",
 };
 
@@ -102,6 +103,9 @@ export interface SheetRec {
   added: string;
   /** đã có ảnh nắn trong kho ảnh (IndexedDB / Storage) */
   has_warped: boolean;
+  /** mã đề / SBD máy đọc (có "?") khi máy tự nhận theo đáp án / danh sách lớp (khớp duy nhất) */
+  made_raw?: string;
+  sbd_auto?: string;
 }
 
 export interface LogEntry { time: string; file: string; muc: string; cu: string; moi: string; nguoi: string }
@@ -241,6 +245,57 @@ export function applyRead(s: Session, sh: SheetRec, js: any, hasWarped: boolean)
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 // ====================================================================== soát SBD / mã đề
+/** Mẫu có "?" (cột tô thiếu): các mã trong `list` khớp với các chữ số đã tô (cùng số chữ số). */
+function matchCodes(code: string, list: string[], minDigits: number): string[] {
+  if (code.includes("*") || !code.includes("?") || (code.match(/\d/g) ?? []).length < minDigits) return [];
+  return list.filter((k) => {
+    const kz = k.padStart(code.length, "0");
+    return kz.length === code.length && [...code].every((c, i) => c === "?" || c === kz[i]);
+  });
+}
+
+/** Như tidy_ids của TN19: mã đề tô thiếu cột mà chỉ khớp đúng 1 mã đề trong đáp án -> nhận mã đó; SBD tô thiếu cột
+ *  mà chỉ khớp đúng 1 học sinh trong danh sách lớp -> nhận SBD đó. Ghi nhật ký ("Máy"), đáp án / danh sách đổi thì tính lại. */
+export function autoIds(s: Session) {
+  const keys = Object.keys(s.keys), studs = Object.keys(s.students);
+  for (const sh of s.sheets) {
+    if (!sh.ok || sh.dropped) continue;
+    const m0 = sh.made_raw ?? sh.made;
+    if (m0.includes("?") && (!sh.id_done || sh.made_raw != null)) {
+      const c = matchCodes(m0, keys, 1);
+      if (c.length === 1) {
+        if (sh.made !== c[0]) {
+          sh.made_raw = m0; log(s, sh, "MADE", m0, c[0], "Máy"); sh.made = c[0]; s.graded = false;
+          sh.canh_bao = [...sh.canh_bao.filter((x) => !x.startsWith("Mã đề tô thiếu")), `Mã đề tô thiếu (${m0}), máy nhận là ${c[0]} (mã duy nhất khớp)`];
+        }
+      } else if (sh.made_raw != null) {
+        sh.made = sh.made_raw; delete sh.made_raw; s.graded = false;
+        sh.canh_bao = sh.canh_bao.filter((x) => !x.startsWith("Mã đề tô thiếu"));
+      }
+    }
+    if (s.skip_sbd) continue;
+    const b0 = sh.sbd_auto ?? sh.sbd;
+    if (b0.includes("?") && (!sh.id_done || sh.sbd_auto != null)) {
+      const c = matchCodes(b0, studs, Math.max(3, Math.floor(b0.length / 3)));
+      if (c.length === 1) {
+        if (sh.sbd !== c[0]) {
+          sh.sbd_auto = b0; log(s, sh, "SBD", b0, c[0], "Máy"); sh.sbd = c[0]; s.graded = false;
+          sh.canh_bao = [...sh.canh_bao.filter((x) => !x.startsWith("SBD tô thiếu")), `SBD tô thiếu (${b0}), máy nhận là ${c[0]} (khớp duy nhất danh sách lớp)`];
+        }
+      } else if (sh.sbd_auto != null) {
+        sh.sbd = sh.sbd_auto; delete sh.sbd_auto; s.graded = false;
+        sh.canh_bao = sh.canh_bao.filter((x) => !x.startsWith("SBD tô thiếu"));
+      }
+    }
+  }
+}
+
+/** Cột SBD / mã đề chỉ có cờ "to_nhat" (lõi nhận chữ số tô rất nhạt) mà đã khớp danh sách lớp / đáp án -> không cần xác nhận. */
+function faintOk(sh: SheetRec, pre: string, matched: boolean): boolean {
+  const fl = sh.flags.filter((f) => f.startsWith(pre)).map((f) => f.split(":")[1]);
+  return matched && fl.length > 0 && fl.every((x) => x === "to_nhat");
+}
+
 export function idProblems(s: Session, sh: SheetRec): Problem[] {
   if (!sh.ok && sh.error == null) return [{ code: "dang_doc", msg: "Đang đọc phiếu…", blocking: true }];
   if (!sh.ok) return [{ code: "loi", msg: `Không đọc được phiếu: ${sh.error}`, blocking: true }];
@@ -250,11 +305,13 @@ export function idProblems(s: Session, sh: SheetRec): Problem[] {
   const skip = !!s.skip_sbd;
   if (!skip) {
     if (bad(sbd)) out.push({ code: "sbd", msg: "SBD tô thiếu / tô 2 ô", blocking: true });
-    else if (sh.flags.some((f) => f.startsWith("sbd_") && flagOn(s, f)) && !sh.id_done)
+    else if (sh.flags.some((f) => f.startsWith("sbd_") && flagOn(s, f)) && !sh.id_done && sh.sbd_auto == null
+      && !faintOk(sh, "sbd_", Object.keys(s.students).length > 0 && studentName(s, sbd) != null))
       out.push({ code: "sbd_mo", msg: "SBD tô nhạt, cần xác nhận", blocking: false });
   }
   if (bad(made)) out.push({ code: "made", msg: "Mã đề tô thiếu / tô 2 ô", blocking: true });
-  else if (sh.flags.some((f) => f.startsWith("made_") && flagOn(s, f)) && !sh.id_done)
+  else if (sh.flags.some((f) => f.startsWith("made_") && flagOn(s, f)) && !sh.id_done && sh.made_raw == null
+    && !faintOk(sh, "made_", madeKey(s, made) !== undefined))
     out.push({ code: "made_mo", msg: "Mã đề tô nhạt, cần xác nhận", blocking: false });
   if (Object.keys(s.keys).length && madeKey(s, made) === undefined && !bad(made))
     out.push({ code: "made_lech", msg: `Mã đề ${made} không có trong đáp án`, blocking: true });
@@ -284,6 +341,8 @@ function log(s: Session, sh: SheetRec, muc: string, cu: string, moi: string, ngu
 }
 
 export function setId(s: Session, sh: SheetRec, v: { sbd?: string; made?: string }) {
+  if (v.sbd != null) delete sh.sbd_auto;          // thầy cô sửa tay: máy không tự nhận lại nữa
+  if (v.made != null) delete sh.made_raw;
   if (v.sbd != null && v.sbd !== sh.sbd) { log(s, sh, "SBD", sh.sbd, v.sbd); sh.sbd = v.sbd; }
   if (v.made != null && v.made !== sh.made) { log(s, sh, "MADE", sh.made, v.made); sh.made = v.made; }
   s.graded = false;

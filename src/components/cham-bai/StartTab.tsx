@@ -148,8 +148,8 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
           </ul>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Btn tone="primary" className="py-4 text-base" onClick={() => setQr(true)}><QrCode size={20} />Quét QR đáp án</Btn>
-          <Btn tone="soft" className="py-4 text-base" onClick={() => fileIn.current?.click()}><FileSpreadsheet size={20} />File Excel</Btn>
+          <Btn tone="primary" className="py-4 text-base" onClick={() => fileIn.current?.click()}><FileSpreadsheet size={20} />File Excel</Btn>
+          <Btn tone="soft" className="py-4 text-base" onClick={() => setQr(true)}><QrCode size={20} />Quét QR đáp án</Btn>
         </div>
         <button className="mt-2 flex items-center gap-1 text-sm text-slate-600" onClick={() => setMore(!more)}>
           Cách khác… <ChevronDown size={16} className={`transition ${more ? "rotate-180" : ""}`} />
@@ -164,12 +164,6 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
         <input ref={fileIn} type="file" accept=".xlsx,.xlsm,.csv" multiple hidden onChange={(e) => { onKeyFiles(e.target.files); e.target.value = ""; }} />
         <input ref={qrIn} type="file" accept="image/*" hidden onChange={(e) => { onQrImage(e.target.files?.[0]); e.target.value = ""; }} />
       </section>
-
-      <button onClick={() => onGo(1)}
-        className={`flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-lg font-extrabold tracking-wide text-white shadow transition ${
-          mades.length ? "bg-emerald-600 hover:bg-emerald-700" : "bg-slate-400 hover:bg-slate-500"}`}>
-        Tiếp: CHẤM PHIẾU <ArrowRight />
-      </button>
 
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <button className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold text-slate-700" onClick={() => setAdv(!adv)}>
@@ -223,6 +217,12 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
           </div>
         )}
       </section>
+
+      <button onClick={() => onGo(1)}
+        className={`flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-lg font-extrabold tracking-wide text-white shadow transition ${
+          mades.length ? "bg-emerald-600 hover:bg-emerald-700" : "bg-slate-400 hover:bg-slate-500"}`}>
+        Tiếp: CHẤM PHIẾU <ArrowRight />
+      </button>
 
       <Modal open={paste} onClose={() => setPaste(false)} title="Dán đáp án">
         <div className="space-y-3 p-4">

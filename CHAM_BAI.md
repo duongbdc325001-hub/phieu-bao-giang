@@ -44,6 +44,21 @@ Bản web tinh gọn hơn app máy tính TN19: chỉ giữ đường chính "có
 - **Mỗi lô chỉ 1 mẫu phiếu**: khoá theo phiếu đầu. Phiếu nắn không được thì chỉ thử các bộ toạ độ khác của CÙNG phiếu
   (8 ô mốc to ↔ A4 có phách; Phú Thọ 3 ↔ 4 ô góc); vẫn không được thì báo "Không khớp mẫu phiếu của lô" ở Cần xem.
 
+## Chấm trên máy tính: nhanh hơn, đủ nét như TN19 (22/12/2026)
+- PDF scan: `pdfJpeg.ts` lấy thẳng ảnh JPEG nhúng (mỗi trang 1 ảnh, như `pdf_to_images` của TN19), không vẽ lại trang
+  bằng pdf.js -> nhanh, ảnh đủ cỡ. Trên 2 PDF thật (51 + 24 trang): ảnh lấy ra trùng từng byte với `pdfimages -j`.
+  Không phải PDF scan (số ảnh ≠ số trang) thì vẫn vẽ lại (3300 px trên máy tính).
+- Ảnh JPG/PNG trên máy tính: đưa thẳng file vào lõi (lõi xoay EXIF, thu nhỏ > 3600 px về 3300 px như TN19).
+- Máy tính chấm tới 6 phiếu cùng lúc (1 nửa số luồng CPU, vd 12 luồng -> 6; RAM từ 8 GB).
+
+## Giảm soát SBD / mã đề tô nhạt (= TN19 v63, 22/12/2026)
+- Lõi: cột SBD / mã đề tô rất nhạt nhưng ô đó nổi hẳn cả cột (>= 0.04 và >= 3 lần ô thứ hai) -> nhận chữ số, cờ
+  `to_nhat`; **chỉ khi nhờ vậy cả trường đủ số** (cột bỏ trống có vết tẩy vẫn là trống).
+- `autoIds` (gọi trong `mutate`): mã đề tô thiếu cột khớp duy nhất đáp án -> nhận; SBD tô thiếu cột (>= 3 chữ số đã
+  đọc) khớp duy nhất danh sách lớp -> nhận. Ghi nhật ký "Máy"; đáp án / danh sách đổi thì tính lại; GV sửa tay thì thôi.
+- Chỉ có cờ `to_nhat` mà khớp danh sách lớp / đáp án -> không hỏi "tô nhạt, cần xác nhận".
+- Lô "Đề 2" (51 phiếu tô rất nhạt): phiếu phải soát SBD/mã đề 26 -> 18. 310 phiếu thật: lõi web = TN19 v63 native.
+
 ## Nhập toạ độ phiếu (22/12/2026)
 - Bước ① → **Nâng cao** → **Nhập toạ độ phiếu**: chọn file `*_toado.json` (tạo bằng "Định phiếu" của TN19, kèm ảnh
   `*_ref.png` nếu toạ độ có `digit_ref`). Kiểm tra như TN19 (`add_template_files`): phải có `bubbles`, `corner_markers`,
