@@ -49,7 +49,7 @@ Bản web tinh gọn hơn app máy tính TN19: chỉ giữ đường chính "có
   bằng pdf.js -> nhanh, ảnh đủ cỡ. Trên 2 PDF thật (51 + 24 trang): ảnh lấy ra trùng từng byte với `pdfimages -j`.
   Không phải PDF scan (số ảnh ≠ số trang) thì vẫn vẽ lại (3300 px trên máy tính).
 - Ảnh JPG/PNG trên máy tính: đưa thẳng file vào lõi (lõi xoay EXIF, thu nhỏ > 3600 px về 3300 px như TN19).
-- Máy tính chấm tới 4 phiếu cùng lúc (theo số nhân CPU và RAM).
+- Máy tính chấm tới 6 phiếu cùng lúc (1 nửa số luồng CPU, vd 12 luồng -> 6; RAM từ 8 GB).
 
 ## Giảm soát SBD / mã đề tô nhạt (= TN19 v63, 22/12/2026)
 - Lõi: cột SBD / mã đề tô rất nhạt nhưng ô đó nổi hẳn cả cột (>= 0.04 và >= 3 lần ô thứ hai) -> nhận chữ số, cờ

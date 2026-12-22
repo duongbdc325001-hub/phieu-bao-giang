@@ -283,17 +283,17 @@ export function isDesktop(): boolean {
 }
 
 /** Số luồng chấm song song. Mỗi luồng giữ ~330 MB bộ nhớ.
- *  Máy tính: tới 4 luồng theo số nhân CPU và RAM.
+ *  Máy tính: tới 6 luồng theo số luồng CPU và RAM.
  *  Điện thoại: 2 luồng chỉ khi Chrome báo từ 8 GB RAM và từ 6 nhân; iPhone / máy yếu 1 luồng. */
 export function readerCount(): number {
   if (typeof navigator === "undefined") return 1;
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const cpu = navigator.hardwareConcurrency || 1;
   if (isDesktop()) {
-    // máy tính: tới 4 luồng – theo số nhân (mỗi luồng ~1 nhân, chừa 1 nửa cho máy) và RAM (Chrome báo tối đa 8 GB;
-    // Safari / Firefox không báo -> coi như đủ cho 4 luồng ~1,5 GB)
-    const byMem = mem == null || mem >= 8 ? 4 : mem >= 4 ? 2 : 1;
-    return Math.max(1, Math.min(4, Math.floor(cpu / 2), byMem));
+    // máy tính: tới 6 luồng – theo số luồng CPU (dùng 1 nửa, chừa cho máy: 12 luồng -> 6) và RAM (mỗi luồng
+    // ~330-450 MB; Chrome báo tối đa 8 GB, Safari / Firefox không báo -> coi như từ 8 GB). 6 luồng ~2,5 GB.
+    const byMem = mem == null || mem >= 8 ? 6 : mem >= 4 ? 2 : 1;
+    return Math.max(1, Math.min(6, Math.floor(cpu / 2), byMem));
   }
   return mem != null && mem >= 8 && cpu >= 6 ? 2 : 1;
 }
