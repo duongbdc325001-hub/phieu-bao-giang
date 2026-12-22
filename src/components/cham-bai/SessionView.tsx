@@ -14,8 +14,6 @@ import { StartTab } from "./StartTab";
 import { Toaster, toast } from "./ui";
 
 export const BASE_PATH = "/dashboard/cham-bai";
-/** Lựa chọn "bỏ qua soát SBD" gần nhất trên máy này (trang Đảo đề cũng ghi khoá này) – dùng cho bài chấm mới. */
-export const SKIP_SBD_PREF = "cham-bai:bo-qua-sbd";
 
 type StepState = "done" | "warn" | "todo";
 const CIRCLE: Record<StepState, string> = {
@@ -58,8 +56,7 @@ export function SessionView({ id, onSaved }: { id: string; onSaved?: (s: Session
   const toggleSkip = () => {
     const v = !skip;
     ctl.setSkipSbd(v);
-    try { localStorage.setItem(SKIP_SBD_PREF, v ? "1" : "0"); } catch { /* chế độ riêng tư: bỏ qua */ }
-    toast(v ? "Đã bỏ qua soát SBD: chỉ soát mã đề" : "Đã bật lại soát SBD");
+    toast(v ? "Không soát số báo danh: chỉ soát mã đề" : "Đã bật soát số báo danh");
   };
   const cur = tab ?? (ctl.initialStep === 4 ? 2 : ctl.initialStep === 1 ? 1 : 0);
 

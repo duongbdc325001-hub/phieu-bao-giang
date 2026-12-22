@@ -5,6 +5,7 @@ import { newKey } from "@/lib/omr/keys";
 
 const mk = () => {
   const s = newSession("t", "t");
+  s.skip_sbd = false;   // các kiểm thử này cần soát SBD
   s.keys = { "1201": newKey(), "1202": newKey(), "1203": newKey() };
   s.students = { "11120701": "A", "11120702": "B", "11120713": "C" };
   return s;
@@ -54,6 +55,7 @@ describe("Tự nhận mã đề / SBD tô thiếu", () => {
 describe("SBD chỉ tô vài số, mã đề 3 số", () => {
   test("????28 -> SBD 28 không cảnh báo; mã đề 101 khớp đáp án 101", () => {
     const s = newSession("t", "t");
+    s.skip_sbd = false;
     s.keys = { "101": newKey() };
     const a = newSheet(s, "a.jpg"), b = newSheet(s, "b.jpg"), c = newSheet(s, "c.jpg");
     const fl = ["sbd_1:trong", "sbd_2:trong", "sbd_3:trong", "sbd_4:trong"];
@@ -69,4 +71,15 @@ describe("SBD chỉ tô vài số, mã đề 3 số", () => {
     autoIds(s);
     expect(a.sbd).toBe("0028");
   });
+});
+
+test("Bài mới mặc định không soát SBD", () => {
+  const s = newSession("t", "t");
+  expect(s.skip_sbd).toBe(true);
+  s.keys = { "101": newKey() };
+  const a = newSheet(s, "a.jpg");
+  Object.assign(a, { ok: true, sbd: "?1?2??", made: "101", flags: ["sbd_1:trong"] });
+  expect(idProblems(s, a)).toEqual([]);
+  s.skip_sbd = false;
+  expect(idProblems(s, a).map((p) => p.code)).toEqual(["sbd"]);
 });

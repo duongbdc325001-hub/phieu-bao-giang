@@ -115,6 +115,7 @@ describe("Chấm điểm (thang Bộ)", () => {
 describe("Soát SBD / mã đề", () => {
   test("Trùng SBD + mã đề, mã đề lạ, SBD thiếu", () => {
     const s = newSession("t", "t");
+    s.skip_sbd = false;
     s.keys = { "0001": newKey() };
     const add = (sbd: string, made: string) => {
       const sh = newSheet(s, `f${sbd}${made}`);

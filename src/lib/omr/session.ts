@@ -136,7 +136,7 @@ export interface Session {
   graded: boolean; graded_at: string | null;
   tpls: Record<string, TplInfo>;
   next_id: number;
-  /** bỏ qua soát SBD (chấm bằng điện thoại cá nhân, học sinh không cần tô SBD): chỉ soát mã đề */
+  /** bỏ qua soát SBD: chỉ soát mã đề. Mặc định bật (bài mới); tắt khi thầy cô tích "Soát số báo danh". */
   skip_sbd?: boolean;
   /** mức soát 0..2 (mặc định 2 = Kỹ), xem canSoat() */
   soat?: number;
@@ -156,6 +156,7 @@ export function newSession(id: string, name: string): Session {
     version: 1, id, name, created: t, updated: t,
     keys: {}, key_source: {}, key_errors: [], students: {}, class_file: null,
     scale: defaultScale(), sheets: [], log: [], graded: false, graded_at: null, tpls: {}, next_id: 0,
+    skip_sbd: true,   // mặc định không soát SBD; tích "Soát số báo danh" (Nâng cao) mới soát
   };
 }
 

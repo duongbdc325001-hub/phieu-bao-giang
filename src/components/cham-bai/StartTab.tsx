@@ -1,6 +1,6 @@
 "use client";
 // ① Đáp án (bản web gọn): thang điểm ở trên, 2 nút to Quét QR / File Excel, "Cách khác…" (nhập tay, dán, ảnh QR);
-// Nâng cao chỉ còn danh sách lớp và bỏ qua soát SBD. Mẫu phiếu tự nhận rồi khoá, mức soát cố định "Vừa".
+// Nâng cao: danh sách lớp, soát số báo danh (mặc định không soát), nhập toạ độ phiếu. Mẫu phiếu tự nhận rồi khoá, mức soát cố định "Vừa".
 import { ArrowRight, ChevronDown, ClipboardPaste, Eye, FileJson, FileSpreadsheet, ImageIcon, PencilLine, QrCode, Settings2, Trash2, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { type Ctl } from "@/lib/omr/controller";
@@ -168,7 +168,7 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <button className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold text-slate-700" onClick={() => setAdv(!adv)}>
           <Settings2 size={18} className="shrink-0" /><span className="shrink-0 whitespace-nowrap">Nâng cao</span>
-          <span className="min-w-0 truncate text-xs font-normal text-slate-500">danh sách lớp, bỏ qua soát SBD, nhập toạ độ phiếu</span>
+          <span className="min-w-0 truncate text-xs font-normal text-slate-500">danh sách lớp, soát số báo danh, nhập toạ độ phiếu</span>
           <ChevronDown size={18} className={`ml-auto shrink-0 transition ${adv ? "rotate-180" : ""}`} />
         </button>
         {adv && (
@@ -187,9 +187,9 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
               <input ref={classIn} type="file" accept=".xlsx,.xlsm,.csv" hidden onChange={(e) => { onClass(e.target.files?.[0]); e.target.value = ""; }} />
             </div>
             <label className="flex items-start gap-2">
-              <input type="checkbox" checked={!!s.skip_sbd} onChange={onToggleSkip} className="mt-0.5 h-4 w-4 accent-emerald-600" />
-              <span><span className="text-slate-700">Bỏ qua soát SBD</span>
-                <span className="block text-xs text-slate-500">Chấm bằng điện thoại cá nhân, học sinh không cần tô SBD: chỉ soát mã đề.</span></span>
+              <input type="checkbox" checked={!s.skip_sbd} onChange={onToggleSkip} className="mt-0.5 h-4 w-4 accent-emerald-600" />
+              <span><span className="text-slate-700">Soát số báo danh</span>
+                <span className="block text-xs text-slate-500">Mặc định không soát: chỉ soát mã đề. Tích vào để máy hỏi khi SBD tô thiếu / tô 2 ô / trùng / ngoài danh sách lớp.</span></span>
             </label>
             <div>
               <span className="text-slate-600">Mẫu phiếu tự thêm (file toạ độ <code>*_toado.json</code> tạo bằng “Định phiếu” của TN19)</span>
