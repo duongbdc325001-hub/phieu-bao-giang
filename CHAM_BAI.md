@@ -30,7 +30,7 @@ Chấm phiếu trắc nghiệm bằng camera điện thoại, ngay trong web. D�
 | `src/app/dashboard/layout.tsx` | Thêm mục menu “Chấm bài” |
 | `next.config.ts` | Header cho service worker và bộ nhớ đệm lõi |
 | `wasm/` | Mã nguồn C++ để build lại lõi (xem `wasm/README_WASM.md`) |
-| `test/` | 25 kiểm thử (port từ `core_test.dart` + nối đảo đề): `npm test` |
+| `test/` | 40 kiểm thử (port từ `core_test.dart` + nối đảo đề): `npm test` |
 | `supabase/migrations/` | (tuỳ chọn) bảng `cham_bai` để đồng bộ điểm |
 
 ## Giao diện web gọn – 3 bước (12/2026)
@@ -43,6 +43,14 @@ Bản web tinh gọn hơn app máy tính TN19: chỉ giữ đường chính "có
   Xuất Excel, ảnh đã chấm, bảng điểm có ô **Tra bài (phúc khảo)**; phổ điểm, câu nhiều HS sai thu vào "Thống kê".
 - **Mỗi lô chỉ 1 mẫu phiếu**: khoá theo phiếu đầu. Phiếu nắn không được thì chỉ thử các bộ toạ độ khác của CÙNG phiếu
   (8 ô mốc to ↔ A4 có phách; Phú Thọ 3 ↔ 4 ô góc); vẫn không được thì báo "Không khớp mẫu phiếu của lô" ở Cần xem.
+
+## Theo TN19 v60–v62 (22/12/2026)
+- Lõi = TN19 v60: **chỉnh từng ô theo viền in** (`refine_bubbles`). Giấy cong (scan/chụp điện thoại) làm các hàng trong
+  1 cột lệch khác nhau -> vòng đo đè viền ô/khung, Phần III đọc thừa số 9 (2,1 -> 2,19). Nay mỗi khối trả lời khớp
+  mặt cong theo viền in thật. Không đổi ngưỡng. Đối chiếu 259 phiếu thật (lô HSG Địa + lô A4 có phách): chỉ phiếu
+  bị cong thay đổi, và đổi đúng.
+- Kết quả: sheet **"Nhat ky sua"** thêm cột **SBD**, **Họ tên**; nút **"Ảnh N bài đã sửa (1 file PDF)"** gom ảnh đã
+  chấm của các bài giáo viên sửa tay (xếp theo SBD, mỗi bài 1 trang A4; tạo PDF ngay trên máy, không thêm thư viện).
 
 ## Dùng chung lõi với app máy tính TN19 (12/2026)
 - `wasm/omr_core.cpp` nay là lõi của **TN19** (bản máy tính, v56) + giữ nguyên phần riêng của web/điện thoại

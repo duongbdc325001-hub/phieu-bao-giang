@@ -172,12 +172,84 @@ export async function buildResultXlsx(s: Session): Promise<Uint8Array> {
   r4.push([], ["Điểm tối đa", mx.length === 1 ? mx[0] : mx.join(" / ")]);
   sheet("Thong ke", ["Chỉ số", "Giá trị"], r4, { 0: 22, 1: 18 });
 
-  sheet("Nhat ky sua", ["Thời gian", "Phiếu", "Mục", "Giá trị cũ", "Giá trị mới", "Người sửa"],
-    s.log.map((l) => [l.time, l.file, l.muc, l.cu, l.moi, l.nguoi]), { 0: 20, 1: 34, 2: 10, 3: 12, 4: 18, 5: 10 });
+  sheet("Nhat ky sua", ["Thời gian", "SBD", "Họ tên", "Phiếu", "Mục", "Giá trị cũ", "Giá trị mới", "Người sửa"],
+    logRows(s), { 0: 20, 1: 12, 2: 26, 3: 34, 4: 10, 5: 12, 6: 18, 7: 10 });
 
   const dropped = s.sheets.filter((x) => x.dropped);
   if (dropped.length)
     sheet("Phieu bo", ["Phiếu", "Lý do"], dropped.map((x) => [x.name, x.error ?? x.drop_reason ?? "Giáo viên bỏ phiếu"]), { 0: 34, 1: 30 });
 
   return new Uint8Array(await wb.xlsx.writeBuffer());
+}
+
+/** Dòng nhật ký sửa kèm SBD (hiện tại của phiếu) và họ tên theo danh sách lớp. */
+export function logRows(s: Session): string[][] {
+  const byName = new Map(s.sheets.map((x) => [x.name, x] as const));
+  return s.log.map((l) => {
+    const sh = byName.get(l.file);
+    const sbd = sh ? sbdShown(s, sh) : "";
+    return [l.time, sbd, (sbd && studentName(s, sbd)) || "", l.file, l.muc, l.cu, l.moi, l.nguoi];
+  });
+}
+
+/** Phiếu giáo viên đã sửa tay (theo nhật ký, trừ bỏ/khôi phục phiếu và máy tự sửa), đang chấm, xếp theo SBD. */
+export function editedSheets(s: Session): SheetRec[] {
+  const names = new Set(s.log.filter((l) => l.nguoi !== "Máy" && l.muc !== "PHIEU").map((l) => l.file));
+  return sortedActive(s).filter((sh) => names.has(sh.name) && sh.grade);
+}
+
+/** Kích thước ảnh JPEG (đọc khung SOF). */
+export function jpegSize(b: Uint8Array): { w: number; h: number; c: number } | null {
+  if (b[0] !== 0xff || b[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1];
+    if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if ((m >= 0xc0 && m <= 0xc3) || (m >= 0xc5 && m <= 0xc7) || (m >= 0xc9 && m <= 0xcb) || (m >= 0xcd && m <= 0xcf))
+      return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8], c: b[i + 9] };
+    i += 2 + len;
+  }
+  return null;
+}
+
+/** Ghép nhiều ảnh JPEG thành 1 file PDF, mỗi ảnh 1 trang khổ A4 (ảnh giữ tỉ lệ, căn giữa). */
+export function jpegsToPdf(jpgs: Uint8Array[]): Uint8Array {
+  const enc = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  const offs: number[] = [];
+  let pos = 0;
+  const put = (x: string | Uint8Array) => { const u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); pos += u.length; };
+  const imgs = jpgs.map((j) => ({ j, sz: jpegSize(j) })).filter((x) => x.sz) as { j: Uint8Array; sz: { w: number; h: number; c: number } }[];
+  const n = imgs.length;
+  // 1 = Catalog, 2 = Pages, mỗi trang: page, ảnh, nội dung
+  const pageId = (k: number) => 3 + 3 * k;
+  put("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+  const obj = (id: number, body: string | Uint8Array[]) => {
+    offs[id] = pos; put(`${id} 0 obj\n`);
+    if (typeof body === "string") put(body); else body.forEach(put);
+    put("\nendobj\n");
+  };
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, `<< /Type /Pages /Count ${n} /Kids [${imgs.map((_, k) => `${pageId(k)} 0 R`).join(" ")}] >>`);
+  const W = 595.28, H = 841.89;
+  imgs.forEach(({ j, sz }, k) => {
+    const id = pageId(k);
+    const sc = Math.min(W / sz.w, H / sz.h);
+    const w = sz.w * sc, h = sz.h * sc, x = (W - w) / 2, y = (H - h) / 2;
+    const cs = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+    obj(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>`);
+    obj(id + 1, [enc.encode(`<< /Type /XObject /Subtype /Image /Width ${sz.w} /Height ${sz.h} /ColorSpace /${sz.c === 1 ? "DeviceGray" : sz.c === 4 ? "DeviceCMYK" : "DeviceRGB"} /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n`), j, enc.encode("\nendstream")]);
+    obj(id + 2, `<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);
+  });
+  const total = 3 + 3 * n;
+  const xref = pos;
+  let t = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let id = 1; id < total; id++) t += `${String(offs[id]).padStart(10, "0")} 00000 n \n`;
+  put(t + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out = new Uint8Array(pos);
+  let o = 0;
+  for (const u of parts) { out.set(u, o); o += u.length; }
+  return out;
 }
