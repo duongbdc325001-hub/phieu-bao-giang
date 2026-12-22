@@ -1,11 +1,11 @@
 "use client";
 // ② Chấm (bản web gọn): 1 nút rất to CHỤP PHIẾU (camera chấm xong mới chuyển phiếu), dòng nhỏ chọn ảnh / PDF,
 // danh sách phiếu ngay bên dưới – chấm vàng / đỏ là cần xem, bấm vào là soát luôn phiếu đó.
-import { ArrowRight, Camera, ImagePlus, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, Camera, FolderOpen, ImagePlus, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { type Ctl } from "@/lib/omr/controller";
 import { type QItem, type SheetRec, idQueue, qItems, qQueue, sbdShown, studentName } from "@/lib/omr/session";
-import { ACCEPT, sourcesFromFile } from "@/lib/omr/sources";
+import { ACCEPT, filesFromDrop, isSheetFile, sortFiles, sourcesFromFile } from "@/lib/omr/sources";
 import { CameraScan } from "./CameraScan";
 import { WholeSheet } from "./BubbleView";
 import { IdReviewer, QReviewer } from "./ReviewTabs";
@@ -15,17 +15,23 @@ import { Badge, Btn, Modal, toast } from "./ui";
 export function ScanTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => void }) {
   const s = ctl.s!;
   const fileIn = useRef<HTMLInputElement>(null);
+  const dirIn = useRef<HTMLInputElement>(null);
   const [cam, setCam] = useState(false);
   const [show, setShow] = useState<SheetRec | null>(null);
   const [idSh, setIdSh] = useState<SheetRec | null>(null);
   const [qIt, setQIt] = useState<QItem | null>(null);
   const [opening, setOpening] = useState(false);
+  const [drag, setDrag] = useState(false);
   const noKeys = Object.keys(s.keys).length === 0;
 
-  const onFiles = async (fs: FileList | null) => {
+  const onFiles = async (fs: FileList | File[] | null) => {
+    const all = [...(fs ?? [])];
+    const list = sortFiles(all.filter(isSheetFile));
+    if (all.length && !list.length) { toast("Không có ảnh / PDF nào để chấm", true); return; }
+    if (all.length > list.length) toast(`Bỏ qua ${all.length - list.length} file không phải ảnh / PDF`);
     setOpening(true);
     try {
-      for (const f of [...(fs ?? [])]) {
+      for (const f of list) {
         try {
           const srcs = await sourcesFromFile(f);
           if (!srcs.length) toast(`${f.name}: không có trang nào`, true);
@@ -56,7 +62,10 @@ export function ScanTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => void 
   const nq = new Map<number, number>();
   for (const it of qItems(s)) if (!it.sh.q_done[it.key]) nq.set(it.sh.id, (nq.get(it.sh.id) ?? 0) + 1);
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${drag ? "rounded-3xl outline-dashed outline-4 outline-emerald-400" : ""}`}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
+      onDrop={async (e) => { e.preventDefault(); setDrag(false); onFiles(await filesFromDrop(e.dataTransfer)); }}>
       {noKeys && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">Chưa có đáp án – vẫn chụp được, nạp đáp án sau ở bước ①.</p>}
       <div className="grid grid-cols-2 gap-3">
         <button onClick={() => setCam(true)}
@@ -73,6 +82,13 @@ export function ScanTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => void 
         </button>
       </div>
       <input ref={fileIn} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
+      {/* chọn cả thư mục ảnh (máy tính; điện thoại / iPhone không hỗ trợ chọn thư mục) */}
+      <input ref={dirIn} type="file" multiple hidden {...{ webkitdirectory: "", directory: "" }}
+        onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
+      <div className="hidden items-center justify-center gap-3 text-sm text-slate-600 sm:flex">
+        <Btn disabled={opening} onClick={() => dirIn.current?.click()}><FolderOpen size={16} />Chọn cả thư mục ảnh</Btn>
+        <span className="text-xs text-slate-500">hoặc kéo thả ảnh / PDF / thư mục vào trang này</span>
+      </div>
 
       {live.length > 0 && (
         <Btn tone="primary" className="w-full py-4 text-base" disabled={ctl.reading > 0} onClick={() => onGo(2)}>

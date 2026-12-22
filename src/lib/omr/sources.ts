@@ -144,3 +144,39 @@ export async function sourcesFromFile(f: File): Promise<Source[]> {
   if (isTiff(f)) return tiffSources(f);
   return [imageSource(f)];
 }
+
+/** Đuôi file chấm được (khi chọn cả thư mục: bỏ qua file khác như Thumbs.db, .xlsx, .docx…). */
+const OK_EXT = /^(jpe?g|png|webp|bmp|gif|heic|heif|tiff?|pdf)$/;
+export const isSheetFile = (f: File) => f.type.startsWith("image/") || f.type === "application/pdf" || OK_EXT.test(ext(f));
+
+/** Đường dẫn tương đối trong thư mục (khi chọn / kéo thả thư mục), không có thì tên file. */
+export const relPath = (f: File) => (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+
+/** Xếp file theo đường dẫn, số theo giá trị (anh2 trước anh10) như Windows Explorer. */
+export function sortFiles(fs: File[]): File[] {
+  const col = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
+  return [...fs].sort((a, b) => col.compare(relPath(a), relPath(b)));
+}
+
+/** Lấy mọi file trong các mục kéo thả (file hoặc thư mục, kể cả thư mục con). */
+export async function filesFromDrop(dt: DataTransfer): Promise<File[]> {
+  const entries = [...dt.items].map((it) => it.webkitGetAsEntry?.() ?? null).filter((e): e is FileSystemEntry => !!e);
+  if (!entries.length) return [...dt.files];
+  const out: File[] = [];
+  const walk = async (e: FileSystemEntry): Promise<void> => {
+    if (e.isFile) {
+      const f = await new Promise<File>((ok, err) => (e as FileSystemFileEntry).file(ok, err));
+      Object.defineProperty(f, "webkitRelativePath", { value: e.fullPath.replace(/^\//, "") });
+      out.push(f);
+    } else if (e.isDirectory) {
+      const rd = (e as FileSystemDirectoryEntry).createReader();
+      for (;;) {   // readEntries trả từng đợt (~100 mục) cho tới khi rỗng
+        const batch = await new Promise<FileSystemEntry[]>((ok, err) => rd.readEntries(ok, err));
+        if (!batch.length) break;
+        for (const c of batch) await walk(c);
+      }
+    }
+  };
+  for (const e of entries) await walk(e);
+  return out;
+}
