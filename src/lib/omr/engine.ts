@@ -274,21 +274,32 @@ export const omr = () => (inst ??= new OmrEngine());
 /** Lõi riêng cho camera (dò phiếu / QR mỗi khung hình): không phải xếp hàng chờ phiếu đang chấm. */
 export const omrLive = () => (live ??= new OmrEngine());
 
-/** Số luồng chấm song song. Mỗi luồng giữ ~330 MB bộ nhớ, nên chỉ chạy 2 luồng khi Chrome báo máy có
- *  từ 8 GB RAM (navigator.deviceMemory làm tròn theo luỹ thừa 2: máy 6-8 GB thường báo 8) và từ 6 nhân CPU.
- *  Máy 4 GB, iPhone/Safari (không báo RAM) giữ 1 luồng như cũ. */
+/** Máy tính (Windows, Mac, Linux – mọi trình duyệt), không phải điện thoại / máy tính bảng. iPad báo là Mac nhưng có cảm ứng. */
+export function isDesktop(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return false;
+  return !(/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/** Số luồng chấm song song. Mỗi luồng giữ ~330 MB bộ nhớ.
+ *  Máy tính: 2 luồng từ 6 nhân CPU, 3 luồng từ 12 nhân (Safari trên Mac không báo RAM nên xét theo số nhân).
+ *  Điện thoại: 2 luồng chỉ khi Chrome báo từ 8 GB RAM và từ 6 nhân; iPhone / máy yếu 1 luồng. */
 export function readerCount(): number {
   if (typeof navigator === "undefined") return 1;
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const cpu = navigator.hardwareConcurrency || 1;
+  if (isDesktop() && (mem == null || mem >= 4)) return cpu >= 12 ? 3 : cpu >= 6 ? 2 : 1;
   return mem != null && mem >= 8 && cpu >= 6 ? 2 : 1;
 }
-/** Cạnh dài tối đa của ảnh đưa vào lõi. Máy từ 8 GB RAM: 0 = để lõi tự thu nhỏ như app máy tính TN19 (ảnh > 3600 px
- *  về 3300 px) -> kết quả trùng TN19. Máy ít RAM, iPhone/Safari (không báo RAM): 2600 px như cũ cho nhẹ bộ nhớ. */
+/** Cạnh dài tối đa của ảnh đưa vào lõi. 0 = để lõi tự thu nhỏ như app máy tính TN19 (ảnh > 3600 px về 3300 px)
+ *  -> kết quả trùng TN19. Dùng cho mọi máy tính (kể cả Mac Safari) và điện thoại từ 4 GB RAM.
+ *  iPhone / điện thoại không báo RAM hoặc ít RAM: 2600 px cho nhẹ bộ nhớ. */
 export function readSide(): number {
   if (typeof navigator === "undefined") return 2600;
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  return mem != null && mem >= 8 ? 0 : 2600;
+  if (isDesktop()) return mem == null || mem >= 4 ? 0 : 2600;
+  return mem != null && mem >= 4 ? 0 : 2600;
 }
 const extra: OmrEngine[] = [];
 const idleT: (ReturnType<typeof setTimeout> | undefined)[] = [];

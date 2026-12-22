@@ -58,16 +58,20 @@ export function ScanTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => void 
   return (
     <div className="space-y-3">
       {noKeys && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">Chưa có đáp án – vẫn chụp được, nạp đáp án sau ở bước ①.</p>}
-      <button onClick={() => setCam(true)}
-        className="flex w-full flex-col items-center justify-center gap-1 rounded-3xl bg-emerald-600 py-8 text-white shadow-lg transition hover:bg-emerald-700 active:scale-[0.99]">
-        <Camera size={44} />
-        <span className="text-2xl font-extrabold tracking-wide">CHỤP PHIẾU</span>
-        <span className="text-xs text-white/80">đưa phiếu vào khung, máy tự chụp và chấm</span>
-      </button>
-      <button disabled={opening} onClick={() => fileIn.current?.click()}
-        className="mx-auto flex items-center gap-1.5 text-sm text-emerald-700 underline disabled:text-slate-400">
-        {opening ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}hoặc chọn ảnh / PDF scan
-      </button>
+      <div className="grid grid-cols-2 gap-3">
+        <button onClick={() => setCam(true)}
+          className="flex flex-col items-center justify-center gap-1 rounded-3xl bg-emerald-600 px-2 py-7 text-center text-white shadow-lg transition hover:bg-emerald-700 active:scale-[0.99]">
+          <Camera size={40} />
+          <span className="text-xl font-extrabold tracking-wide sm:text-2xl">CHỤP PHIẾU</span>
+          <span className="text-xs text-white/80">đưa phiếu vào khung, máy tự chụp và chấm</span>
+        </button>
+        <button disabled={opening} onClick={() => fileIn.current?.click()}
+          className="flex flex-col items-center justify-center gap-1 rounded-3xl bg-emerald-600 px-2 py-7 text-center text-white shadow-lg transition hover:bg-emerald-700 active:scale-[0.99] disabled:bg-slate-400">
+          {opening ? <Loader2 size={40} className="animate-spin" /> : <ImagePlus size={40} />}
+          <span className="text-xl font-extrabold tracking-wide sm:text-2xl">ẢNH / PDF SCAN</span>
+          <span className="text-xs text-white/80">chọn nhiều ảnh hoặc file PDF đã scan</span>
+        </button>
+      </div>
       <input ref={fileIn} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
 
       <div className="rounded-xl border border-slate-200 bg-white">
