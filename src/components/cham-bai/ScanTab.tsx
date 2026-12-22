@@ -74,6 +74,12 @@ export function ScanTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => void 
       </div>
       <input ref={fileIn} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
 
+      {live.length > 0 && (
+        <Btn tone="primary" className="w-full py-4 text-base" disabled={ctl.reading > 0} onClick={() => onGo(2)}>
+          {ctl.reading > 0 ? <><Loader2 size={18} className="animate-spin" />Đang đọc {ctl.reading} phiếu…</> : <>Xem kết quả{nRev ? ` · soát ${nRev} chỗ` : ""}<ArrowRight size={18} /></>}
+        </Btn>
+      )}
+
       <div className="rounded-xl border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 px-4 py-2.5 text-sm">
           <span><b>{live.length}</b> phiếu · <span className="text-emerald-700">{nOk} đọc được</span></span>
@@ -119,11 +125,6 @@ export function ScanTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => void 
         )}
       </div>
 
-      {live.length > 0 && (
-        <Btn tone="primary" className="w-full py-4 text-base" disabled={ctl.reading > 0} onClick={() => onGo(2)}>
-          {ctl.reading > 0 ? <><Loader2 size={18} className="animate-spin" />Đang đọc {ctl.reading} phiếu…</> : <>Xem kết quả{nRev ? ` · soát ${nRev} chỗ` : ""}<ArrowRight size={18} /></>}
-        </Btn>
-      )}
 
       {cam && <CameraScan ctl={ctl} onClose={() => setCam(false)} />}
       {idSh && <IdReviewer ctl={ctl} first={idSh} onClose={() => setIdSh(null)} />}
