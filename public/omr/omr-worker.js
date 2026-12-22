@@ -47,15 +47,16 @@ function addTpl(t) {
 async function init(msg) {
   M = await createOmr({ wasmBinary: msg.wasm, locateFile: (f) => msg.base + f });
   const names = [];
-  for (const { id: file, json, ref } of msg.templates) {
+  const bad = [];     // mẫu thầy cô tự thêm mà lõi không nạp được -> bỏ qua, báo lại (không làm hỏng cả lõi)
+  for (const { id: file, json, ref, custom } of msg.templates) {
     const tid = (/"template"\s*:\s*"([^"]+)"/.exec(json) || [])[1] || file;
     const t = { file, tid, json, ref: ref ? new Uint8Array(ref) : null };
-    addTpl(t);
+    try { addTpl(t); } catch (e) { if (!custom) throw e; bad.push(tid); continue; }
     all.push(t);
     const m = /"name"\s*:\s*"([^"]+)"/.exec(json);
     names.push(m ? m[1] : file);
   }
-  info = { version: M._omr_version(), templates: names };
+  info = { version: M._omr_version(), templates: names, bad };
   return info;
 }
 

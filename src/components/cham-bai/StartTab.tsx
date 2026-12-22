@@ -1,10 +1,12 @@
 "use client";
 // ① Đáp án (bản web gọn): thang điểm ở trên, 2 nút to Quét QR / File Excel, "Cách khác…" (nhập tay, dán, ảnh QR);
 // Nâng cao chỉ còn danh sách lớp và bỏ qua soát SBD. Mẫu phiếu tự nhận rồi khoá, mức soát cố định "Vừa".
-import { ArrowRight, ChevronDown, ClipboardPaste, Eye, FileSpreadsheet, ImageIcon, PencilLine, QrCode, Settings2, Trash2, Users } from "lucide-react";
+import { ArrowRight, ChevronDown, ClipboardPaste, Eye, FileJson, FileSpreadsheet, ImageIcon, PencilLine, QrCode, Settings2, Trash2, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { type Ctl } from "@/lib/omr/controller";
-import { omr, tplFamily, tplTitle } from "@/lib/omr/engine";
+import {
+  type CustomTpl, addCustomTemplates, customTemplates, omr, parseCustomTemplates, removeCustomTemplate, tplFamily, tplTitle,
+} from "@/lib/omr/engine";
 import { decodeKeysText, encodeKeysText, keyCount, loadKeys, loadStudents, mergeKeys } from "@/lib/omr/keys";
 import { configWarnings, maxScore, type Scale, type Session } from "@/lib/omr/session";
 import { QrScan } from "./CameraScan";
@@ -64,6 +66,21 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
   const [manual, setManual] = useState<false | true | string>(false);   // true = nhập mới, string = sửa mã đề
   const [more, setMore] = useState(false);
   const [adv, setAdv] = useState(false);
+  const tplIn = useRef<HTMLInputElement>(null);
+  const [custom, setCustom] = useState<CustomTpl[]>(() => (typeof window === "undefined" ? [] : customTemplates()));
+  const [tplBusy, setTplBusy] = useState(false);
+  const onTplFiles = async (fl: FileList | null) => {
+    if (!fl?.length) return;
+    setTplBusy(true);
+    try {
+      const files = await Promise.all([...fl].map(async (f) => ({ name: f.name, bytes: await readBytes(f) })));
+      const { added, bad } = await addCustomTemplates(parseCustomTemplates(files));
+      if (added.length) toast(`Đã thêm mẫu: ${added.join("; ")}`);
+      if (bad.length) toast(`Lõi chấm không nạp được: ${bad.join("; ")} (file toạ độ lỗi)`, true);
+    } catch (e) { toast((e as Error).message, true); }
+    setCustom(customTemplates());
+    setTplBusy(false);
+  };
 
   const addKeys = (keys: Record<string, import("@/lib/omr/keys").KeyMap>, source: string) => {
     ctl.mutate((s) => {
@@ -157,7 +174,7 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <button className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold text-slate-700" onClick={() => setAdv(!adv)}>
           <Settings2 size={18} className="shrink-0" /><span className="shrink-0 whitespace-nowrap">Nâng cao</span>
-          <span className="min-w-0 truncate text-xs font-normal text-slate-500">danh sách lớp, bỏ qua soát SBD</span>
+          <span className="min-w-0 truncate text-xs font-normal text-slate-500">danh sách lớp, bỏ qua soát SBD, nhập toạ độ phiếu</span>
           <ChevronDown size={18} className={`ml-auto shrink-0 transition ${adv ? "rotate-180" : ""}`} />
         </button>
         {adv && (
@@ -180,6 +197,28 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
               <span><span className="text-slate-700">Bỏ qua soát SBD</span>
                 <span className="block text-xs text-slate-500">Chấm bằng điện thoại cá nhân, học sinh không cần tô SBD: chỉ soát mã đề.</span></span>
             </label>
+            <div>
+              <span className="text-slate-600">Mẫu phiếu tự thêm (file toạ độ <code>*_toado.json</code> tạo bằng “Định phiếu” của TN19)</span>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <Btn onClick={() => tplIn.current?.click()} disabled={tplBusy}><FileJson size={16} />{tplBusy ? "Đang nạp…" : "Nhập toạ độ phiếu"}</Btn>
+                <span className="text-xs text-slate-500">chọn file .json (kèm ảnh *_ref.png nếu có)</span>
+              </div>
+              <input ref={tplIn} type="file" accept=".json,.png,application/json,image/png" multiple hidden
+                onChange={(e) => { onTplFiles(e.target.files); e.target.value = ""; }} />
+              {custom.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {custom.map((t) => (
+                    <li key={t.id} className="flex items-center gap-2 text-slate-700">
+                      <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                      <Btn tone="ghost" aria-label={`Xoá mẫu ${t.name}`} onClick={() => {
+                        if (confirm(`Xoá mẫu “${t.name}” khỏi máy này?`)) { removeCustomTemplate(t.id); setCustom(customTemplates()); }
+                      }}><Trash2 size={16} /></Btn>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-1 text-xs text-slate-500">Mẫu lưu trong trình duyệt của máy này; máy khác cần nhập lại.</p>
+            </div>
             <a className="block text-xs text-emerald-700 underline" href="/omr/Mau_dap_an.xlsx" download>File đáp án mẫu (Excel)</a>
           </div>
         )}
