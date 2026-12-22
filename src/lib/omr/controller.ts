@@ -6,6 +6,7 @@ import { type ReadResult, idleReader, omrReader, readSide, readerCount, tplFamil
 import type { Loaded } from "./sources";
 import { getSession, putImage, putSession } from "./store";
 import {
+  autoIds,
   type Session, type SheetRec, applyRead, confirmId, dropSheet, gradeAll, madeKey, newSheet, nowStr, readyToGrade, soatFlags, tplLock,
   restoreSheet, setAnswer, setId,
 } from "./session";
@@ -111,6 +112,7 @@ export function useSessionController(id: string, onSaved?: (s: Session) => Promi
     const s = ref.current;
     if (!s) return;
     fn(s);
+    autoIds(s);   // mã đề / SBD tô thiếu cột mà khớp duy nhất đáp án / danh sách lớp -> máy tự nhận
     // tự chấm lại khi đủ điều kiện (như gradeIfReady)
     if (!s.graded && Object.keys(s.keys).length && readyToGrade(s) && s.sheets.some((x) => !x.dropped && x.ok)) {
       try { gradeAll(s); } catch { /* chưa đủ điều kiện */ }

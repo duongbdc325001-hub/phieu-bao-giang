@@ -44,6 +44,14 @@ Bản web tinh gọn hơn app máy tính TN19: chỉ giữ đường chính "có
 - **Mỗi lô chỉ 1 mẫu phiếu**: khoá theo phiếu đầu. Phiếu nắn không được thì chỉ thử các bộ toạ độ khác của CÙNG phiếu
   (8 ô mốc to ↔ A4 có phách; Phú Thọ 3 ↔ 4 ô góc); vẫn không được thì báo "Không khớp mẫu phiếu của lô" ở Cần xem.
 
+## Giảm soát SBD / mã đề tô nhạt (= TN19 v63, 22/12/2026)
+- Lõi: cột SBD / mã đề tô rất nhạt nhưng ô đó nổi hẳn cả cột (>= 0.04 và >= 3 lần ô thứ hai) -> nhận chữ số, cờ
+  `to_nhat`; **chỉ khi nhờ vậy cả trường đủ số** (cột bỏ trống có vết tẩy vẫn là trống).
+- `autoIds` (gọi trong `mutate`): mã đề tô thiếu cột khớp duy nhất đáp án -> nhận; SBD tô thiếu cột (>= 3 chữ số đã
+  đọc) khớp duy nhất danh sách lớp -> nhận. Ghi nhật ký "Máy"; đáp án / danh sách đổi thì tính lại; GV sửa tay thì thôi.
+- Chỉ có cờ `to_nhat` mà khớp danh sách lớp / đáp án -> không hỏi "tô nhạt, cần xác nhận".
+- Lô "Đề 2" (51 phiếu tô rất nhạt): phiếu phải soát SBD/mã đề 26 -> 18. 310 phiếu thật: lõi web = TN19 v63 native.
+
 ## Nhập toạ độ phiếu (22/12/2026)
 - Bước ① → **Nâng cao** → **Nhập toạ độ phiếu**: chọn file `*_toado.json` (tạo bằng "Định phiếu" của TN19, kèm ảnh
   `*_ref.png` nếu toạ độ có `digit_ref`). Kiểm tra như TN19 (`add_template_files`): phải có `bubbles`, `corner_markers`,
