@@ -254,22 +254,29 @@ static vector<Sq> squares_from(const vector<cv::Mat>& ths, const cv::Mat& gray) 
 
 static vector<Sq> detect_squares(const cv::Mat& gray) { return squares_from(binarizations(gray), gray); }
 
-static bool quad_ok(const vector<cv::Point2f>& q, const Template& T, double max_dev = 25.0) {
+// v64: so voi chinh hinh 4 goc cua mau (khong phai hinh chu nhat): mau 3 o goc lay moc canh lam goc thu 4
+// nen 4 goc mau da lech hinh chu nhat, chup hoi nghieng la vuot nguong -> bi tu choi oan.
+static void quad_shape(const vector<cv::Point2f>& q, double ang[4], double& tb, double& lr, double& asp) {
     for (int k = 0; k < 4; k++) {
         cv::Point2f a = q[(k + 3) % 4], b = q[k], c = q[(k + 1) % 4];
         cv::Point2f v1 = a - b, v2 = c - b;
         double cosang = (v1.x * v2.x + v1.y * v2.y) / (hyp(v1.x, v1.y) * hyp(v2.x, v2.y) + 1e-9);
-        double ang = std::acos(clip(cosang, -1, 1)) * 180.0 / CV_PI;
-        if (std::fabs(ang - 90) > max_dev) return false;
+        ang[k] = std::acos(clip(cosang, -1, 1)) * 180.0 / CV_PI;
     }
     auto nrm = [](cv::Point2f p) { return hyp(p.x, p.y); };
     double top = nrm(q[1] - q[0]), bot = nrm(q[2] - q[3]);
     double lef = nrm(q[3] - q[0]), rig = nrm(q[2] - q[1]);
-    if (!(0.7 < top / bot && top / bot < 1.43 && 0.7 < lef / rig && lef / rig < 1.43)) return false;
-    auto& t = T.corners;
-    double asp_t = nrm(t[1] - t[0]) / nrm(t[3] - t[0]);
-    double asp = (top + bot) / (lef + rig);
-    return 0.75 * asp_t < asp && asp < 1.33 * asp_t;
+    tb = top / bot; lr = lef / rig; asp = (top + bot) / (lef + rig);
+}
+
+static bool quad_ok(const vector<cv::Point2f>& q, const Template& T, double max_dev = 25.0) {
+    double a[4], at[4], tb, lr, asp, tbt, lrt, aspt;
+    quad_shape(q, a, tb, lr, asp);
+    quad_shape(T.corners, at, tbt, lrt, aspt);
+    for (int k = 0; k < 4; k++) if (std::fabs(a[k] - at[k]) > max_dev) return false;
+    double r1 = tb / tbt, r2 = lr / lrt;
+    if (!(0.7 < r1 && r1 < 1.43 && 0.7 < r2 && r2 < 1.43)) return false;
+    return 0.75 * aspt < asp && asp < 1.33 * aspt;
 }
 
 static vector<cv::Point2f> persp(const vector<cv::Point2f>& pts, const cv::Mat& H) {

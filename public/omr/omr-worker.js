@@ -85,11 +85,11 @@ function read(msg) {
     if (msg.file) {
       const u8 = new Uint8Array(msg.file);
       data = copyIn(u8);
-      res = M._omr_read2(data, u8.length, tid, msg.maxSide || 2600, pp, pl);
+      res = M._omr_read2(data, u8.length, tid, msg.maxSide ?? 2600, pp, pl);
     } else {
       const u8 = new Uint8Array(msg.rgba);
       data = copyIn(u8);
-      res = M._omrw_read_rgba(data, msg.w, msg.h, tid, msg.maxSide || 2600, pp, pl);
+      res = M._omrw_read_rgba(data, msg.w, msg.h, tid, msg.maxSide ?? 2600, pp, pl);
     }
     const json = JSON.parse(takeStr(res));
     const warped = takeBytes(pp, pl);
