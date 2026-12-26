@@ -1,14 +1,14 @@
 "use client";
 // ① Đáp án (bản web gọn): thang điểm ở trên, 2 nút to Quét QR / File Excel, "Cách khác…" (nhập tay, dán, ảnh QR);
-// Nâng cao: danh sách lớp, soát số báo danh (mặc định không soát), nhập toạ độ phiếu. Mẫu phiếu tự nhận rồi khoá, mức soát cố định "Vừa".
+// Nâng cao: danh sách lớp, soát số báo danh (mặc định không soát), chọn mẫu phiếu (mặc định tự nhận rồi khoá), nhập toạ độ phiếu. Mức soát cố định "Vừa".
 import { ArrowRight, ChevronDown, ClipboardPaste, Eye, FileJson, FileSpreadsheet, ImageIcon, PencilLine, QrCode, Settings2, Trash2, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { type Ctl } from "@/lib/omr/controller";
 import {
-  type CustomTpl, addCustomTemplates, customTemplates, omr, parseCustomTemplates, removeCustomTemplate, tplFamily, tplTitle,
+  type CustomTpl, addCustomTemplates, allTemplateInfo, customTemplates, omr, parseCustomTemplates, removeCustomTemplate, tplFamily, tplTitle,
 } from "@/lib/omr/engine";
 import { decodeKeysText, encodeKeysText, keyCount, loadKeys, loadStudents, mergeKeys } from "@/lib/omr/keys";
-import { configWarnings, maxScore, type Scale, type Session } from "@/lib/omr/session";
+import { configWarnings, maxScore, setTplMode, type Scale, type Session } from "@/lib/omr/session";
 import { QrScan } from "./CameraScan";
 import { ManualKeyModal } from "./ManualKey";
 import { Badge, Btn, Modal, toast } from "./ui";
@@ -168,7 +168,7 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <button className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold text-slate-700" onClick={() => setAdv(!adv)}>
           <Settings2 size={18} className="shrink-0" /><span className="shrink-0 whitespace-nowrap">Nâng cao</span>
-          <span className="min-w-0 truncate text-xs font-normal text-slate-500">danh sách lớp, soát số báo danh, nhập toạ độ phiếu</span>
+          <span className="min-w-0 truncate text-xs font-normal text-slate-500">danh sách lớp, soát số báo danh, chọn mẫu phiếu, nhập toạ độ</span>
           <ChevronDown size={18} className={`ml-auto shrink-0 transition ${adv ? "rotate-180" : ""}`} />
         </button>
         {adv && (
@@ -190,6 +190,16 @@ export function StartTab({ ctl, onGo, onToggleSkip }: { ctl: Ctl; onGo: (step: n
               <input type="checkbox" checked={!s.skip_sbd} onChange={onToggleSkip} className="mt-0.5 h-4 w-4 accent-emerald-600" />
               <span><span className="text-slate-700">Soát số báo danh</span>
                 <span className="block text-xs text-slate-500">Mặc định không soát: chỉ soát mã đề. Tích vào để máy hỏi khi SBD tô thiếu / tô 2 ô / trùng / ngoài danh sách lớp.</span></span>
+            </label>
+            <label className="block">
+              <span className="text-slate-600">Mẫu phiếu</span>
+              <select value={s.tpl_mode ?? ""} onChange={(e) => { const v = e.target.value; ctl.mutate((s) => setTplMode(s, v)); }}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm">
+                <option value="">Tự nhận ở phiếu đầu rồi khoá (mặc định)</option>
+                <option value="*">Thử mọi mẫu (lô trộn nhiều loại phiếu)</option>
+                {allTemplateInfo().map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+              <span className="mt-1 block text-xs text-slate-500">Chọn đúng mẫu thì máy chỉ dò theo mẫu đó: nhận phiếu nhanh hơn, không nhầm sang mẫu gần giống.</span>
             </label>
             <div>
               <span className="text-slate-600">Mẫu phiếu tự thêm (file toạ độ <code>*_toado.json</code> tạo bằng “Định phiếu” của TN19)</span>
