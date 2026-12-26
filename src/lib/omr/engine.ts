@@ -148,11 +148,14 @@ export const hasWasmSimd = (() => {
   } catch { return false; }
 })();
 const WASM = hasWasmSimd ? "omr-simd.wasm" : "omr.wasm";
+/** Phiên bản lõi: PHẢI trùng CACHE trong public/omr/sw.js (test kiểm). Lõi lấy kèm ?v=… nên bản mới đưa lên là
+ *  máy tải lõi mới ngay lần mở đầu – không còn dùng lõi cũ trong cache thêm 1 lần mở (khung chụp cũ, lỗi đã sửa vẫn còn). */
+export const OMR_VER = "cham-bai-v18";
 
 async function get(path: string, kind: "text"): Promise<string>;
 async function get(path: string, kind: "buf"): Promise<ArrayBuffer>;
 async function get(path: string, kind: "text" | "buf") {
-  const r = await fetch(BASE + path);
+  const r = await fetch(`${BASE}${path}?v=${OMR_VER}`);
   if (!r.ok) throw new Error(`Không tải được ${path} (${r.status})`);
   return kind === "text" ? r.text() : r.arrayBuffer();
 }

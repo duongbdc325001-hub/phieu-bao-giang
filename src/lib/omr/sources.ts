@@ -16,7 +16,8 @@ export type Loaded = { img: ImageData } | { file: ArrayBuffer };
 export interface Source { name: string; load: () => Promise<Loaded> }
 
 /** Các đuôi file nhận được (dùng cho thuộc tính accept của ô chọn file). */
-export const ACCEPT = "image/*,application/pdf,.pdf,.tif,.tiff,.heic,.heif";
+// application/octet-stream: file mất đuôi (vd "…12pdf") điện thoại không cho chọn nếu chỉ có loại ảnh/PDF; lọc lại bằng byte đầu
+export const ACCEPT = "image/*,application/pdf,.pdf,.tif,.tiff,.heic,.heif,application/octet-stream";
 
 function toImageData(src: CanvasImageSource, w: number, h: number): ImageData {
   const k = Math.min(1, sideMax() / Math.max(w, h));
@@ -140,7 +141,7 @@ async function tiffSources(f: File): Promise<Source[]> {
 
 /** 1 file -> các phiếu (PDF/TIFF nhiều trang thành nhiều phiếu). Ném lỗi nếu file hỏng / không hỗ trợ. */
 export async function sourcesFromFile(f: File): Promise<Source[]> {
-  if (isPdf(f)) return pdfSources(f);
+  if (isPdf(f) || (!isSheetFile(f) && (await sniffKind(f)) === "pdf")) return pdfSources(f);
   if (isTiff(f)) return tiffSources(f);
   return [imageSource(f)];
 }
@@ -148,6 +149,22 @@ export async function sourcesFromFile(f: File): Promise<Source[]> {
 /** Đuôi file chấm được (khi chọn cả thư mục: bỏ qua file khác như Thumbs.db, .xlsx, .docx…). */
 const OK_EXT = /^(jpe?g|png|webp|bmp|gif|heic|heif|tiff?|pdf)$/;
 export const isSheetFile = (f: File) => f.type.startsWith("image/") || f.type === "application/pdf" || OK_EXT.test(ext(f));
+
+/** Nhận loại file theo mấy byte đầu – cho file mất đuôi / đặt tên sai (vd "12.su-25-12pdf" thiếu dấu chấm từ app
+ *  quét tài liệu của điện thoại): trình duyệt không biết loại, lọc theo đuôi sẽ bỏ mất. */
+export async function sniffKind(f: File): Promise<"pdf" | "image" | null> {
+  const b = new Uint8Array(await f.slice(0, 1024).arrayBuffer());
+  const at = (i: number, ...v: number[]) => v.every((x, k) => b[i + k] === x);
+  for (let i = 0; i + 4 < b.length; i++) if (at(i, 0x25, 0x50, 0x44, 0x46, 0x2d)) return "pdf";   // %PDF- (có thể có rác đầu file)
+  if (at(0, 0xff, 0xd8, 0xff) || at(0, 0x89, 0x50, 0x4e, 0x47) || at(0, 0x49, 0x49, 0x2a, 0) || at(0, 0x4d, 0x4d, 0, 0x2a)
+    || at(0, 0x42, 0x4d) || (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50))) return "image";
+  return null;
+}
+/** Lọc file chấm được: theo loại / đuôi, file không rõ loại thì xem byte đầu. */
+export async function sheetFiles(fs: File[]): Promise<File[]> {
+  const ok = await Promise.all(fs.map(async (f) => isSheetFile(f) || (await sniffKind(f).catch(() => null)) !== null));
+  return fs.filter((_, i) => ok[i]);
+}
 
 /** Đường dẫn tương đối trong thư mục (khi chọn / kéo thả thư mục), không có thì tên file. */
 export const relPath = (f: File) => (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
