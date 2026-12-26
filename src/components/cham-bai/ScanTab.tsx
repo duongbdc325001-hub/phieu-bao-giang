@@ -5,7 +5,7 @@ import { ArrowRight, Camera, FolderOpen, ImagePlus, Loader2, RotateCcw, Trash2 }
 import { useRef, useState } from "react";
 import { type Ctl } from "@/lib/omr/controller";
 import { type QItem, type SheetRec, idQueue, qItems, qQueue, sbdShown, studentName } from "@/lib/omr/session";
-import { ACCEPT, filesFromDrop, isSheetFile, sortFiles, sourcesFromFile } from "@/lib/omr/sources";
+import { ACCEPT, filesFromDrop, sheetFiles, sortFiles, sourcesFromFile } from "@/lib/omr/sources";
 import { CameraScan } from "./CameraScan";
 import { WholeSheet } from "./BubbleView";
 import { IdReviewer, QReviewer } from "./ReviewTabs";
@@ -26,7 +26,7 @@ export function ScanTab({ ctl, onGo }: { ctl: Ctl; onGo: (step: number) => void 
 
   const onFiles = async (fs: FileList | File[] | null) => {
     const all = [...(fs ?? [])];
-    const list = sortFiles(all.filter(isSheetFile));
+    const list = sortFiles(await sheetFiles(all));
     if (all.length && !list.length) { toast("Không có ảnh / PDF nào để chấm", true); return; }
     if (all.length > list.length) toast(`Bỏ qua ${all.length - list.length} file không phải ảnh / PDF`);
     setOpening(true);
