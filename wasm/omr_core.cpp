@@ -1624,7 +1624,11 @@ OMR_API char* omr_detect(const unsigned char* gray, int width, int height, int s
                     double ratio = (double)n_mk / tot;
                     if (ratio <= best) continue;
                     cv::Mat Hm = Hinv.inv();
-                    vector<cv::Point2f> c = persp(t->corners, Hm);
+                    // khung hiển thị = hình chữ nhật bao các ô góc của mẫu (mẫu 3 ô góc lấy ô mốc cạnh làm góc thứ 4:
+                    // vẽ đúng 4 góc đó thì khung lệch, thầy cô tưởng máy nhận sai phiếu)
+                    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+                    for (auto& p : t->corners) { x0 = std::min(x0, p.x); y0 = std::min(y0, p.y); x1 = std::max(x1, p.x); y1 = std::max(y1, p.y); }
+                    vector<cv::Point2f> c = persp({{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}, Hm);
                     json cs = json::array();
                     for (auto& p : c) {
                         double x = p.x, y = p.y;
